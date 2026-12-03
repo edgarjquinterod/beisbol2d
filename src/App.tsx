@@ -282,9 +282,9 @@ export function App() {
       });
       setRevealPhase('fly-in');
 
-      const tFlip = isFast ? 95 : 150;
-      const tOut = isFast ? 560 : 920;
-      const tDone = isFast ? 780 : 1200;
+      const tFlip = isFast ? 120 : 190;
+      const tOut = isFast ? 700 : 1150;
+      const tDone = isFast ? 980 : 1500;
 
       const id1 = window.setTimeout(() => {
         setRevealPhase('flipped');
@@ -357,7 +357,7 @@ export function App() {
           activeGame.lastPlay.isJoker ||
           activeGame.lastPlay.runsScored > 0),
     );
-    const pauseMs = aiSpeed === 'fast' ? 650 : hadCelebration ? 1850 : 1250;
+    const pauseMs = aiSpeed === 'fast' ? 820 : hadCelebration ? 2320 : 1560;
     const timer = window.setTimeout(() => {
       executeDrawCard();
     }, pauseMs);
@@ -567,14 +567,14 @@ export function App() {
     cancelPendingTurn();
     const game = createGame(getTeamById(config.awayTeamId), getTeamById(config.homeTeamId), {
       mode: config.mode,
-      gameplayStyle: config.gameplayStyle,
+      gameplayStyle: 'cards',
       userSide: config.userSide,
       totalInnings: config.totalInnings,
       pitcherIndices: config.pitcherIndices,
       seasonGameId: null,
     });
     setActiveGame(game);
-    setInfoTab(config.gameplayStyle === 'show' ? 'log' : 'deck');
+    setInfoTab('deck');
     setPlayPulseKey(0);
     setStadiumDrawerOpen(false);
     setShowExitConfirm(false);
@@ -589,7 +589,7 @@ export function App() {
     cancelPendingTurn();
     const game = createGame(getTeamById(activeGame.away.teamId), getTeamById(activeGame.home.teamId), {
       mode: activeGame.mode,
-      gameplayStyle: activeGame.gameplayStyle ?? 'cards',
+      gameplayStyle: 'cards',
       userSide: activeGame.userSide,
       totalInnings: activeGame.totalInnings,
       seasonGameId: null,
@@ -612,7 +612,7 @@ export function App() {
       config.userTeamId,
       config.scheduleLength,
       config.totalInnings,
-      config.gameplayStyle,
+      'cards',
     );
     setSeason(nextSeason);
     setActiveGame(null);
@@ -624,10 +624,9 @@ export function App() {
     cancelPendingTurn();
     const pIdx = getPitcherRotationIndex(scheduled.round);
     const userSide = scheduled.homeTeamId === season.userTeamId ? 'home' : 'away';
-    const style = season.gameplayStyle ?? 'cards';
     const game = createGame(getTeamById(scheduled.awayTeamId), getTeamById(scheduled.homeTeamId), {
       mode: 'ai',
-      gameplayStyle: style,
+      gameplayStyle: 'cards',
       userSide,
       totalInnings: season.totalInnings,
       pitcherIndices: { away: pIdx, home: pIdx },
@@ -635,7 +634,7 @@ export function App() {
       seasonGameId: scheduled.id,
     });
     setActiveGame(game);
-    setInfoTab(style === 'show' ? 'log' : 'deck');
+    setInfoTab('deck');
     setPlayPulseKey(0);
     setStadiumDrawerOpen(false);
     setShowExitConfirm(false);
@@ -702,9 +701,15 @@ export function App() {
     activeGame?.half === 'top' ? 'home' : 'away';
 
   return (
-    <div className="min-h-screen text-slate-100">
+    <div
+      className={
+        screen === 'playing' && activeGame
+          ? 'flex h-[100dvh] flex-col overflow-hidden text-slate-100'
+          : 'min-h-screen text-slate-100'
+      }
+    >
       {/* Barra superior compacta en una sola fila */}
-      <header className="pt-safe border-b border-slate-800/90 bg-[var(--bg-base)]/95 backdrop-blur-md">
+      <header className="pt-safe shrink-0 border-b border-slate-800/90 bg-[var(--bg-base)]/95 backdrop-blur-md">
         <div className="mx-auto flex min-h-[48px] max-w-[1440px] flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:min-h-[56px] sm:gap-2 sm:px-4 sm:py-2">
           <button
             type="button"
@@ -889,9 +894,9 @@ export function App() {
         />
       )}
 
-      {/* PANTALLA DE JUEGO: MLB THE SHOW O MODO CARTAS */}
+      {/* PANTALLA DE JUEGO: MODO CARTAS */}
       {screen === 'playing' && activeGame && (
-        <main className="relative w-full overflow-hidden">
+        <main className="relative min-h-0 w-full flex-1 overflow-hidden">
           {isShowMode && pendingFielding ? (
             <ShowFieldingView
               pending={pendingFielding}

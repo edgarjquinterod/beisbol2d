@@ -165,13 +165,13 @@ export function BaseballBoard({
     setFielderPhase('chase');
     setImpactVisible(false);
 
-    const swingTimer = window.setTimeout(() => setSwingActive(false), 580);
+    const swingTimer = window.setTimeout(() => setSwingActive(false), cartoonMode ? 725 : 580);
     const impactTimer = choreography.impactPoint
       ? window.setTimeout(() => setImpactVisible(true), choreography.impactMs)
       : null;
     const returnTimer = window.setTimeout(
       () => setFielderPhase('idle'),
-      choreography.totalDurationMs + 320,
+      choreography.totalDurationMs + (cartoonMode ? 420 : 320),
     );
 
     const prefersReduced =
@@ -263,7 +263,7 @@ export function BaseballBoard({
       if (rafId) cancelAnimationFrame(rafId);
       hideBall();
     };
-  }, [choreography, playPulseKey]);
+  }, [choreography, playPulseKey, cartoonMode]);
 
   const awayTeam = getTeamById(game.away.teamId);
   const homeTeam = getTeamById(game.home.teamId);
@@ -381,7 +381,39 @@ export function BaseballBoard({
     );
   };
 
-  const svgAspectRatio = cartoonMode && viewport.isPortrait ? 'xMidYMid slice' : 'xMidYMid meet';
+  const svgViewBox =
+    cartoonMode && viewport.isPortrait
+      ? '120 96 960 612'
+      : `0 0 ${STADIUM_VIEWBOX.width} ${STADIUM_VIEWBOX.height}`;
+
+  const cartoonNeonBanner = (
+    <div
+      key={`banner-${playPulseKey}`}
+      className={`animate-tcg-banner-pop rounded-full border px-3 py-0.5 text-center shadow-lg lg:px-3.5 ${
+        !lastPlay
+          ? 'border-emerald-300/70 bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-[0_0_16px_rgba(16,185,129,0.65)]'
+          : lastPlay.isJoker
+            ? 'border-fuchsia-200 bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-[0_0_18px_rgba(217,70,239,0.7)]'
+            : isHr || game.isWalkOff
+              ? 'border-amber-200 bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.75)]'
+              : isHit || isWalk || isEvent
+                ? 'border-emerald-200 bg-gradient-to-r from-emerald-600 to-emerald-400 text-slate-950 shadow-[0_0_16px_rgba(16,185,129,0.65)]'
+                : 'border-rose-300/75 bg-gradient-to-r from-rose-700 to-red-600 text-white shadow-[0_0_16px_rgba(239,68,68,0.65)]'
+      }`}
+    >
+      <span className="font-display text-xs tracking-wider uppercase sm:text-sm lg:text-base">
+        {lastPlay ? (
+          <>
+            {bannerLabel}
+            {lastPlay.runsScored > 0 ? ` • +${lastPlay.runsScored} C` : ''}
+            {game.isWalkOff ? ' • ¡WALK-OFF!' : ''}
+          </>
+        ) : (
+          '⚾ ¡PLAY BALL!'
+        )}
+      </span>
+    </div>
+  );
 
   return (
     <div
@@ -394,13 +426,13 @@ export function BaseballBoard({
       <div
         className={`relative flex w-full items-center justify-center overflow-hidden ${
           cartoonMode
-            ? 'h-full'
+            ? 'order-2 min-h-0 flex-1 bg-[#061121] lg:order-none lg:h-full lg:bg-transparent'
             : 'order-2 aspect-[1200/720] max-h-[44dvh] sm:max-h-[52dvh] lg:order-none lg:aspect-auto lg:h-full lg:max-h-none'
         }`}
       >
         <svg
-          viewBox={`0 0 ${STADIUM_VIEWBOX.width} ${STADIUM_VIEWBOX.height}`}
-          preserveAspectRatio={svgAspectRatio}
+          viewBox={svgViewBox}
+          preserveAspectRatio="xMidYMid meet"
           className="h-full w-full select-none"
         >
         <defs>
@@ -1090,12 +1122,19 @@ export function BaseballBoard({
         )}
       </svg>
 
+        {/* Letrero neón compacto dentro del cielo superior del estadio en móvil/portrait (< lg) */}
+        {cartoonMode && (
+          <div className="pointer-events-none absolute top-1.5 left-1/2 z-20 -translate-x-1/2 lg:hidden">
+            {cartoonNeonBanner}
+          </div>
+        )}
+
         {/* Pregón visual del vendedor de estadio sobre las gradas */}
         {vendorShout && (
           <div
             key={`vendor-${vendorShout.id}`}
-            className={`animate-runner-pop pointer-events-none absolute top-2 z-20 rounded-xl border border-amber-300/70 bg-amber-400/95 px-2.5 py-1 text-xs font-extrabold text-slate-950 shadow-xl sm:top-[148px] ${
-              vendorShout.side === 'left' ? 'left-[10%] sm:left-[18%]' : 'right-[6%] sm:right-[8%]'
+            className={`animate-runner-pop pointer-events-none absolute top-9 z-20 rounded-xl border border-amber-300/70 bg-amber-400/95 px-2.5 py-1 text-xs font-extrabold text-slate-950 shadow-xl lg:top-[148px] ${
+              vendorShout.side === 'left' ? 'left-[8%] lg:left-[18%]' : 'right-[6%] lg:right-[8%]'
             }`}
           >
             {vendorShout.text}
@@ -1103,9 +1142,9 @@ export function BaseballBoard({
         )}
       </div>
 
-      {/* Pizarra: Broadcast Bug compacto en Modo Cartas, Monumental en The Show */}
+      {/* Pizarra: Broadcast Bug separado arriba en móvil/portrait, flotante sobre gradas en escritorio */}
       {cartoonMode ? (
-        <div className="pointer-events-none absolute top-2 inset-x-0 z-20 flex flex-col items-center gap-1.5 px-2.5 sm:px-4">
+        <div className="order-1 z-20 flex w-full shrink-0 flex-col items-center bg-[#060d1b] px-2 pt-1.5 pb-1 lg:pointer-events-none lg:order-none lg:absolute lg:inset-x-0 lg:top-2 lg:gap-1.5 lg:bg-transparent lg:px-4 lg:pt-0 lg:pb-0">
           <button
             type="button"
             onClick={onOpenBoxScore}
@@ -1211,33 +1250,8 @@ export function BaseballBoard({
             </div>
           </button>
 
-          {/* Letrero neón central dinámico */}
-          <div
-            key={`banner-${playPulseKey}`}
-            className={`animate-tcg-banner-pop rounded-full border px-3.5 py-0.5 text-center shadow-lg ${
-              !lastPlay
-                ? 'border-emerald-300/70 bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-[0_0_16px_rgba(16,185,129,0.65)]'
-                : lastPlay.isJoker
-                  ? 'border-fuchsia-200 bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-[0_0_18px_rgba(217,70,239,0.7)]'
-                  : isHr || game.isWalkOff
-                    ? 'border-amber-200 bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.75)]'
-                    : isHit || isWalk || isEvent
-                      ? 'border-emerald-200 bg-gradient-to-r from-emerald-600 to-emerald-400 text-slate-950 shadow-[0_0_16px_rgba(16,185,129,0.65)]'
-                      : 'border-rose-300/75 bg-gradient-to-r from-rose-700 to-red-600 text-white shadow-[0_0_16px_rgba(239,68,68,0.65)]'
-            }`}
-          >
-            <span className="font-display text-sm tracking-wider uppercase sm:text-base">
-              {lastPlay ? (
-                <>
-                  {bannerLabel}
-                  {lastPlay.runsScored > 0 ? ` • +${lastPlay.runsScored} C` : ''}
-                  {game.isWalkOff ? ' • ¡WALK-OFF!' : ''}
-                </>
-              ) : (
-                '⚾ ¡PLAY BALL!'
-              )}
-            </span>
-          </div>
+          {/* Letrero neón central dinámico en escritorio */}
+          <div className="hidden lg:block">{cartoonNeonBanner}</div>
         </div>
       ) : (
         <div className="order-1 z-20 flex w-full flex-col items-center gap-1 px-2 pt-2 lg:pointer-events-none lg:order-none lg:absolute lg:top-2 lg:left-1/2 lg:w-auto lg:max-w-[96vw] lg:-translate-x-1/2 lg:gap-1.5 lg:p-0">

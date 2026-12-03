@@ -277,13 +277,252 @@ export function CardTcgWorkspace({
 
   const spread =
     viewport.width >= 640
-      ? Math.min(118, 340 / Math.max(activeHand.length, 1))
-      : Math.min(86, 260 / Math.max(activeHand.length, 1));
+      ? Math.min(122, 340 / Math.max(activeHand.length, 1))
+      : activeHand.length > 1
+        ? Math.min(100, Math.max(78, (viewport.width - 120) / (activeHand.length - 1)))
+        : 0;
   const midIdx = (activeHand.length - 1) / 2;
 
+  const renderMatchupPills = (compact: boolean) => (
+    <div className={compact ? 'flex min-w-0 flex-1 flex-col justify-center gap-1' : 'flex flex-col gap-1.5'}>
+      <div
+        className={`rounded-xl border border-slate-400/25 bg-[#091021]/92 shadow-lg backdrop-blur-md ${
+          compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[9px] font-extrabold tracking-wider text-amber-400 uppercase">
+            {aiActive ? `Al Bat IA (${battingTeam.shortName})` : `Al Bat (${battingTeam.shortName})`}
+          </span>
+          <span className="truncate text-[9.5px] font-semibold text-slate-300">
+            Sig: {onDeckBatter.name.split(' ').slice(-1)[0]}
+          </span>
+        </div>
+        <div className={`truncate font-extrabold text-white ${compact ? 'text-[11px]' : 'text-xs'}`}>
+          #{currentBatter.number} {currentBatter.name}{' '}
+          <span className="font-semibold text-slate-300">({currentBatter.position})</span>
+        </div>
+        <div className="font-mono-stats mt-0.5 text-[9.5px] font-semibold text-slate-300">
+          AVG {formatBattingAvg(bAb, bH)} · {bHr} HR · POD {currentBatter.ratings?.power ?? 70}
+        </div>
+      </div>
+
+      <div
+        className={`rounded-xl border border-slate-400/25 bg-[#091021]/92 shadow-lg backdrop-blur-md ${
+          compact ? 'px-2 py-1' : 'px-2.5 py-1.5'
+        }`}
+      >
+        <div className="flex items-center justify-between gap-1.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="text-[9px] font-extrabold tracking-wider text-cyan-400 uppercase">
+                Lanza ({fieldingTeam.shortName})
+              </span>
+              {compact && (
+                <span className="truncate text-[11px] font-extrabold text-white">
+                  #{currentPitcher.number} {currentPitcher.name}
+                </span>
+              )}
+            </div>
+            {!compact && (
+              <div className="truncate text-xs font-extrabold text-white">
+                #{currentPitcher.number} {currentPitcher.name}
+              </div>
+            )}
+            <div className="mt-0.5 flex items-center gap-1.5">
+              <span className="inline-block h-1.5 w-10 overflow-hidden rounded-full bg-white/15 sm:w-11">
+                <span
+                  className={`block h-full transition-all ${
+                    isTired
+                      ? 'bg-gradient-to-r from-rose-600 to-rose-400'
+                      : isWarnStamina
+                        ? 'bg-gradient-to-r from-amber-500 to-amber-300'
+                        : 'bg-gradient-to-r from-emerald-500 to-emerald-300'
+                  }`}
+                  style={{ width: `${stamina}%` }}
+                />
+              </span>
+              <span
+                className={`font-mono-stats truncate text-[9.5px] font-bold ${
+                  isTired ? 'text-rose-300' : 'text-slate-300'
+                }`}
+              >
+                {isTired ? `¡Cansado ${stamina}%!` : `${stamina}%`} · {formatInningsPitched(pOuts)}{' '}
+                IP · {pSo} K
+              </span>
+            </div>
+          </div>
+          {canUserRelieve && (
+            <button
+              type="button"
+              onClick={onOpenBullpen}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-cyan-400/45 bg-cyan-400/15 px-2 py-1 text-[10px] font-extrabold text-cyan-200 transition hover:bg-cyan-400/25 active:scale-95"
+            >
+              <ArrowRightLeft className="h-3 w-3" />
+              Relevar
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderDeckDock = (compact: boolean) =>
+    !game.isFinished ? (
+      <aside
+        className={`flex flex-col items-center ${
+          compact ? 'w-[86px] shrink-0 justify-center gap-1' : 'w-[104px] gap-1.5'
+        }`}
+      >
+        {!compact && (
+          <div className="animate-tcg-pulse-hint pointer-events-none text-center text-[9px] font-extrabold tracking-wider text-amber-300 uppercase drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
+            ◀ Desliza o toca
+          </div>
+        )}
+
+        <div
+          className={`tcg-perspective relative ${
+            compact ? 'h-[76px] w-[74px]' : 'h-[126px] w-[90px]'
+          }`}
+        >
+          {totalInDeck > 35 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-xl border border-amber-400/35 bg-gradient-to-br from-slate-800 to-slate-950"
+              style={{ transform: compact ? 'translate(4px, 4px)' : 'translate(5px, 6px)' }}
+            />
+          )}
+          {totalInDeck > 18 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-xl border border-amber-400/35 bg-gradient-to-br from-slate-800 to-slate-950"
+              style={{ transform: compact ? 'translate(2.5px, 2.5px)' : 'translate(3px, 4px)' }}
+            />
+          )}
+          {totalInDeck > 5 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 rounded-xl border border-amber-400/35 bg-gradient-to-br from-slate-800 to-slate-950"
+              style={{ transform: 'translate(1.5px, 1.5px)' }}
+            />
+          )}
+
+          <button
+            type="button"
+            disabled={!canInteractWithDeck}
+            onPointerDown={handleDeckPointerDown}
+            onPointerMove={handleDeckPointerMove}
+            onPointerUp={handleDeckPointerEnd}
+            onPointerCancel={handleDeckPointerEnd}
+            onClick={handleDeckClick}
+            aria-label={aiActive ? 'Tomar carta y lanzar a la IA' : 'Tomar carta del mazo'}
+            title="Arrastra a la izquierda o toca para robar/lanzar (Espacio)"
+            style={
+              deckDrag
+                ? {
+                    transform: `translate(${deckDrag.x}px, ${deckDrag.y}px) rotate(${(
+                      deckDrag.x * 0.12
+                    ).toFixed(1)}deg) scale(1.04)`,
+                    transition: 'none',
+                  }
+                : undefined
+            }
+            className={`group tcg-deck-shine relative flex h-full w-full touch-none flex-col items-center justify-between overflow-hidden rounded-xl border-2 border-amber-400 bg-gradient-to-br from-[#1b2a4a] via-[#0d162c] to-[#172542] transition-transform duration-200 ${
+              compact ? 'p-1' : 'p-1.5'
+            } ${
+              canInteractWithDeck
+                ? 'animate-tcg-deck-glow cursor-grab hover:-translate-y-1 hover:-rotate-2 active:cursor-grabbing'
+                : 'cursor-wait opacity-75'
+            }`}
+          >
+            <span
+              className={`font-display rounded-full border border-amber-400/50 bg-[#060c1a]/85 px-1.5 font-black text-amber-300 ${
+                compact ? 'text-[10px]' : 'px-2 text-xs'
+              }`}
+            >
+              {totalInDeck}
+            </span>
+
+            <div
+              className={`flex rotate-45 items-center justify-center rounded-lg border border-amber-400/70 bg-amber-400/15 shadow-inner ${
+                compact ? 'h-6 w-6' : 'h-11 w-11'
+              }`}
+            >
+              <span
+                className={`-rotate-45 leading-none ${compact ? 'text-xs' : 'text-xl'}`}
+                aria-hidden="true"
+              >
+                ⚾
+              </span>
+            </div>
+
+            <span
+              className={`font-display w-full rounded-md bg-gradient-to-r from-amber-500 to-amber-400 text-center font-black tracking-wider text-slate-950 uppercase ${
+                compact ? 'py-0.5 text-[10px] leading-none' : 'py-0.5 text-xs'
+              }`}
+            >
+              {aiActive && autoAi
+                ? 'AUTO IA'
+                : isFlipping
+                  ? 'ROBANDO'
+                  : aiActive
+                    ? 'LANZAR'
+                    : 'BATEAR'}
+            </span>
+          </button>
+        </div>
+
+        {game.mode === 'ai' && (
+          <div className="flex w-full gap-1">
+            <button
+              type="button"
+              onClick={onToggleAutoAi}
+              className={`h-6 flex-1 cursor-pointer rounded-md border text-[10px] font-extrabold transition active:scale-95 ${
+                autoAi
+                  ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
+                  : 'border-slate-400/30 bg-[#0a1224]/90 text-slate-200 hover:text-white'
+              }`}
+            >
+              Auto
+            </button>
+            {autoAi ? (
+              <button
+                type="button"
+                onClick={() => onChangeAiSpeed(aiSpeed === 'normal' ? 'fast' : 'normal')}
+                title="Cambiar ritmo Auto-IA"
+                className="flex h-6 flex-1 cursor-pointer items-center justify-center gap-0.5 rounded-md border border-amber-400/40 bg-[#0a1224]/90 text-[10px] font-extrabold text-amber-300"
+              >
+                {aiSpeed === 'fast' ? (
+                  <>
+                    <FastForward className="h-3 w-3" /> 2x
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-3 w-3" /> 1x
+                  </>
+                )}
+              </button>
+            ) : (
+              aiActive && (
+                <button
+                  type="button"
+                  onClick={onSimulateHalfInning}
+                  disabled={isFlipping}
+                  title="Simular media entrada"
+                  className="h-6 flex-1 cursor-pointer rounded-md border border-slate-400/30 bg-[#0a1224]/90 text-[10px] font-extrabold text-slate-200 hover:text-white disabled:opacity-50"
+                >
+                  Sim ⏭
+                </button>
+              )
+            )}
+          </div>
+        )}
+      </aside>
+    ) : null;
+
   return (
-    <div className="relative flex h-[calc(100dvh-48px)] w-full flex-col overflow-hidden bg-[var(--bg-base)] sm:h-[calc(100dvh-56px)]">
-      {/* ZONA CENTRAL: ESTADIO + SECRETO + DUELO + MAZO DERECHO + REVELACIÓN 3D */}
+    <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--bg-base)]">
+      {/* ZONA CENTRAL: ESTADIO + SECRETO + (EN ESCRITORIO: DUELO Y MAZO FLOTANTES) + REVELACIÓN 3D */}
       <div className="relative min-h-0 w-full flex-1 overflow-hidden">
         <BaseballBoard
           game={game}
@@ -299,7 +538,7 @@ export function CardTcgWorkspace({
         {/* Sello de Carta Táctica Armada estilo Secreto de Hearthstone */}
         {armedSecret && (
           <div
-            className={`animate-tcg-float-secret pointer-events-none absolute top-[102px] left-1/2 z-20 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold backdrop-blur-md sm:top-[110px] ${
+            className={`animate-tcg-float-secret pointer-events-none absolute top-[94px] left-1/2 z-20 inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-extrabold backdrop-blur-md lg:top-[116px] ${
               armedSecret.side === 'defense'
                 ? 'border-cyan-400 bg-cyan-950/90 text-cyan-200 shadow-[0_0_16px_rgba(34,211,238,0.45)]'
                 : 'border-amber-400 bg-amber-950/90 text-amber-200 shadow-[0_0_16px_rgba(251,191,36,0.45)]'
@@ -313,7 +552,7 @@ export function CardTcgWorkspace({
         {/* Aura de zona de drop al arrastrar carta táctica hacia el campo */}
         {tacticDrag && tacticDrag.dy < -18 && (
           <div
-            className={`pointer-events-none absolute inset-4 right-28 bottom-24 z-20 flex items-center justify-center rounded-3xl border-2 border-dashed sm:inset-6 sm:right-36 sm:bottom-28 ${
+            className={`pointer-events-none absolute inset-3 z-20 flex items-center justify-center rounded-3xl border-2 border-dashed lg:inset-6 lg:right-36 lg:bottom-28 ${
               tacticDrag.side === 'offense'
                 ? 'border-amber-400/85 bg-amber-400/10'
                 : 'border-cyan-400/85 bg-cyan-400/10'
@@ -325,198 +564,13 @@ export function CardTcgWorkspace({
           </div>
         )}
 
-        {/* Píldoras compactas de duelo (inferior izquierda) */}
-        <div className="pointer-events-auto absolute bottom-2 left-2 z-20 flex w-[calc(100%-110px)] max-w-[285px] flex-col gap-1.5 sm:bottom-4 sm:left-4 sm:max-w-[330px]">
-          <div className="rounded-xl border border-slate-400/25 bg-[#091021]/88 px-2.5 py-1.5 shadow-lg backdrop-blur-md">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-[9px] font-extrabold tracking-wider text-amber-400 uppercase">
-                {aiActive ? `Al Bat IA (${battingTeam.shortName})` : `Al Bat (${battingTeam.shortName})`}
-              </span>
-              <span className="truncate text-[9.5px] font-semibold text-slate-400">
-                Sig: {onDeckBatter.name.split(' ').slice(-1)[0]}
-              </span>
-            </div>
-            <div className="truncate text-[11.5px] font-extrabold text-white sm:text-xs">
-              #{currentBatter.number} {currentBatter.name}{' '}
-              <span className="font-semibold text-slate-400">({currentBatter.position})</span>
-            </div>
-            <div className="font-mono-stats mt-0.5 text-[9.5px] font-semibold text-slate-300">
-              AVG {formatBattingAvg(bAb, bH)} · {bHr} HR · POD {currentBatter.ratings?.power ?? 70}
-            </div>
-          </div>
-
-          <div className="rounded-xl border border-slate-400/25 bg-[#091021]/88 px-2.5 py-1.5 shadow-lg backdrop-blur-md">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0 flex-1">
-                <div className="text-[9px] font-extrabold tracking-wider text-cyan-400 uppercase">
-                  Lanza ({fieldingTeam.shortName})
-                </div>
-                <div className="truncate text-[11.5px] font-extrabold text-white sm:text-xs">
-                  #{currentPitcher.number} {currentPitcher.name}
-                </div>
-                <div className="mt-0.5 flex items-center gap-1.5">
-                  <span className="inline-block h-1.5 w-11 overflow-hidden rounded-full bg-white/15">
-                    <span
-                      className={`block h-full transition-all ${
-                        isTired
-                          ? 'bg-gradient-to-r from-rose-600 to-rose-400'
-                          : isWarnStamina
-                            ? 'bg-gradient-to-r from-amber-500 to-amber-300'
-                            : 'bg-gradient-to-r from-emerald-500 to-emerald-300'
-                      }`}
-                      style={{ width: `${stamina}%` }}
-                    />
-                  </span>
-                  <span
-                    className={`font-mono-stats text-[9.5px] font-bold ${
-                      isTired ? 'text-rose-300' : 'text-slate-300'
-                    }`}
-                  >
-                    {isTired ? `¡Cansado ${stamina}%!` : `${stamina}%`} ·{' '}
-                    {formatInningsPitched(pOuts)} IP · {pSo} K
-                  </span>
-                </div>
-              </div>
-              {canUserRelieve && (
-                <button
-                  type="button"
-                  onClick={onOpenBullpen}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-cyan-400/45 bg-cyan-400/15 px-2 py-1 text-[10px] font-extrabold text-cyan-200 transition hover:bg-cyan-400/25 active:scale-95"
-                >
-                  <ArrowRightLeft className="h-3 w-3" />
-                  Relevar
-                </button>
-              )}
-            </div>
-          </div>
+        {/* Píldoras compactas de duelo (solo flotantes en escritorio lg+) */}
+        <div className="pointer-events-auto absolute bottom-4 left-4 z-20 hidden w-[330px] lg:block">
+          {renderMatchupPills(false)}
         </div>
 
-        {/* Mazo físico apilado en el costado derecho (estilo Hearthstone / Pokémon TCG Pocket) */}
-        {!game.isFinished && (
-          <aside className="absolute right-2 bottom-2 z-20 flex w-[88px] flex-col items-center gap-1.5 sm:right-5 sm:bottom-4 sm:w-[104px]">
-            <div className="animate-tcg-pulse-hint pointer-events-none text-center text-[9px] font-extrabold tracking-wider text-amber-300 uppercase drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-              ◀ Desliza o toca
-            </div>
-
-            <div className="tcg-perspective relative h-[110px] w-[78px] sm:h-[126px] sm:w-[90px]">
-              {/* Capas de grosor físico del mazo */}
-              {totalInDeck > 35 && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-xl border border-amber-400/35 bg-gradient-to-br from-slate-800 to-slate-950"
-                  style={{ transform: 'translate(5px, 6px)' }}
-                />
-              )}
-              {totalInDeck > 18 && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-xl border border-amber-400/35 bg-gradient-to-br from-slate-800 to-slate-950"
-                  style={{ transform: 'translate(3px, 4px)' }}
-                />
-              )}
-              {totalInDeck > 5 && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 rounded-xl border border-amber-400/35 bg-gradient-to-br from-slate-800 to-slate-950"
-                  style={{ transform: 'translate(1.5px, 2px)' }}
-                />
-              )}
-
-              <button
-                type="button"
-                disabled={!canInteractWithDeck}
-                onPointerDown={handleDeckPointerDown}
-                onPointerMove={handleDeckPointerMove}
-                onPointerUp={handleDeckPointerEnd}
-                onPointerCancel={handleDeckPointerEnd}
-                onClick={handleDeckClick}
-                aria-label={aiActive ? 'Tomar carta y lanzar a la IA' : 'Tomar carta del mazo'}
-                title="Arrastra a la izquierda o toca para robar/lanzar (Espacio)"
-                style={
-                  deckDrag
-                    ? {
-                        transform: `translate(${deckDrag.x}px, ${deckDrag.y}px) rotate(${(
-                          deckDrag.x * 0.12
-                        ).toFixed(1)}deg) scale(1.04)`,
-                        transition: 'none',
-                      }
-                    : undefined
-                }
-                className={`group tcg-deck-shine relative flex h-full w-full touch-none flex-col items-center justify-between overflow-hidden rounded-xl border-2 border-amber-400 bg-gradient-to-br from-[#1b2a4a] via-[#0d162c] to-[#172542] p-1.5 transition-transform duration-200 ${
-                  canInteractWithDeck
-                    ? 'animate-tcg-deck-glow cursor-grab hover:-translate-y-1 hover:-rotate-2 active:cursor-grabbing'
-                    : 'cursor-wait opacity-75'
-                }`}
-              >
-                <span className="font-display rounded-full border border-amber-400/50 bg-[#060c1a]/85 px-2 text-xs font-black text-amber-300">
-                  {totalInDeck}
-                </span>
-
-                <div className="flex h-9 w-9 rotate-45 items-center justify-center rounded-lg border border-amber-400/70 bg-amber-400/15 shadow-inner sm:h-11 sm:w-11">
-                  <span className="-rotate-45 text-lg leading-none sm:text-xl" aria-hidden="true">
-                    ⚾
-                  </span>
-                </div>
-
-                <span className="font-display w-full rounded-md bg-gradient-to-r from-amber-500 to-amber-400 py-0.5 text-center text-xs font-black tracking-wider text-slate-950 uppercase">
-                  {aiActive && autoAi
-                    ? 'AUTO IA'
-                    : isFlipping
-                      ? 'ROBANDO'
-                      : aiActive
-                        ? 'LANZAR'
-                        : 'BATEAR'}
-                </span>
-              </button>
-            </div>
-
-            {game.mode === 'ai' && (
-              <div className="flex w-full gap-1">
-                <button
-                  type="button"
-                  onClick={onToggleAutoAi}
-                  className={`h-6 flex-1 cursor-pointer rounded-md border text-[10px] font-extrabold transition active:scale-95 ${
-                    autoAi
-                      ? 'border-emerald-400 bg-emerald-500/20 text-emerald-300'
-                      : 'border-slate-400/30 bg-[#0a1224]/90 text-slate-300 hover:text-white'
-                  }`}
-                >
-                  Auto
-                </button>
-                {autoAi ? (
-                  <button
-                    type="button"
-                    onClick={() => onChangeAiSpeed(aiSpeed === 'normal' ? 'fast' : 'normal')}
-                    title="Cambiar ritmo Auto-IA"
-                    className="flex h-6 flex-1 cursor-pointer items-center justify-center gap-0.5 rounded-md border border-amber-400/40 bg-[#0a1224]/90 text-[10px] font-extrabold text-amber-300"
-                  >
-                    {aiSpeed === 'fast' ? (
-                      <>
-                        <FastForward className="h-3 w-3" /> 2x
-                      </>
-                    ) : (
-                      <>
-                        <Play className="h-3 w-3" /> 1x
-                      </>
-                    )}
-                  </button>
-                ) : (
-                  aiActive && (
-                    <button
-                      type="button"
-                      onClick={onSimulateHalfInning}
-                      disabled={isFlipping}
-                      title="Simular media entrada"
-                      className="h-6 flex-1 cursor-pointer rounded-md border border-slate-400/30 bg-[#0a1224]/90 text-[10px] font-extrabold text-slate-200 hover:text-white disabled:opacity-50"
-                    >
-                      Sim ⏭
-                    </button>
-                  )
-                )}
-              </div>
-            )}
-          </aside>
-        )}
+        {/* Mazo físico apilado en el costado derecho (solo flotante en escritorio lg+) */}
+        <div className="absolute right-5 bottom-4 z-20 hidden lg:block">{renderDeckDock(false)}</div>
 
         {/* Carta brillante volando al abanico cuando ganas +1 táctica */}
         {flyingTacticKey > 0 && (
@@ -575,6 +629,12 @@ export function CardTcgWorkspace({
             </div>
           )}
         </div>
+      </div>
+
+      {/* BANDA DEDICADA EN MÓVIL/PORTRAIT (< lg): DUELO + MAZO DEBAJO DEL ESTADIO (CERO SOLAPAMIENTO) */}
+      <div className="z-20 flex shrink-0 items-stretch gap-2 border-t border-slate-800/90 bg-[#081122] px-2 py-1.5 lg:hidden">
+        {renderMatchupPills(true)}
+        {renderDeckDock(true)}
       </div>
 
       {/* ZONA INFERIOR: MANO TÁCTICA EN ABANICO (o Barra de Fin de Juego) */}
@@ -639,12 +699,14 @@ export function CardTcgWorkspace({
           </div>
         </footer>
       ) : (
-        <footer className="pb-safe relative z-25 flex h-[148px] shrink-0 flex-col items-center justify-end border-t border-white/10 bg-gradient-to-b from-[#080f1e]/60 via-[#050a16]/95 to-[#050a16] px-3 sm:h-[164px]">
-          <div className="pointer-events-none absolute top-1.5 right-3 left-3 mx-auto flex max-w-3xl items-center justify-between text-[10px] font-extrabold tracking-wider text-slate-400">
-            <div className="pointer-events-auto flex items-center gap-2">
-              <span>TU MANO TÁCTICA ({getTeamById(game[activeHandSide].teamId).shortName})</span>
+        <footer className="pb-safe relative z-25 flex shrink-0 flex-col items-center border-t border-white/10 bg-gradient-to-b from-[#080f1e]/95 via-[#050a16] to-[#050a16] px-2.5 pt-1.5">
+          <div className="mb-1 flex w-full max-w-3xl shrink-0 items-center justify-between gap-2 text-[10px] font-extrabold tracking-wider text-slate-200">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="truncate">
+                TU MANO TÁCTICA ({getTeamById(game[activeHandSide].teamId).shortName})
+              </span>
               {game.mode === 'hotseat' && (
-                <div className="flex gap-0.5 rounded-md border border-slate-700 bg-slate-900 p-0.5 text-[9px]">
+                <div className="flex shrink-0 gap-0.5 rounded-md border border-slate-700 bg-slate-900 p-0.5 text-[9px]">
                   <button
                     type="button"
                     onClick={() => setHotseatHandSide('offense')}
@@ -671,27 +733,27 @@ export function CardTcgWorkspace({
               )}
             </div>
             <span
-              className={`rounded-full border px-2 py-0.5 text-[9px] font-extrabold ${
+              className={`shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-extrabold ${
                 currentPhase === 'DEF'
-                  ? 'border-cyan-400/40 bg-cyan-400/15 text-cyan-200'
-                  : 'border-amber-400/40 bg-amber-400/15 text-amber-200'
+                  ? 'border-cyan-400/45 bg-cyan-400/15 text-cyan-200'
+                  : 'border-amber-400/45 bg-amber-400/15 text-amber-200'
               }`}
             >
               {currentPhase === 'DEF' ? 'FASE DEFENSIVA (DEF)' : 'FASE OFENSIVA (ATQ)'}
             </span>
           </div>
 
-          <div className="relative flex h-[118px] w-full items-end justify-center sm:h-[132px]">
+          <div className="relative flex h-[112px] w-full items-end justify-center sm:h-[130px] lg:h-[144px]">
             {activeHand.length === 0 ? (
-              <div className="mb-9 text-center text-xs text-slate-400">
+              <div className="mb-8 text-center text-xs text-slate-300">
                 Sin cartas en mano (robas +1 táctica al cambiar de media entrada)
               </div>
             ) : (
               activeHand.map((card, i) => {
                 const offset = i - midIdx;
-                const angle = offset * 7;
+                const angle = offset * (viewport.width < 640 ? 4 : 6);
                 const tx = offset * spread;
-                const ty = Math.abs(offset) * 7;
+                const ty = Math.abs(offset) * (viewport.width < 640 ? 4 : 6);
                 const playable =
                   !isFlipping &&
                   !(aiActive && autoAi) &&
@@ -700,13 +762,13 @@ export function CardTcgWorkspace({
                 const isDraggingThis = tacticDrag?.idx === i;
                 const isDefense = card.side === 'defense';
 
-                const baseTransform = `translate(${tx}px, ${playable ? ty - 6 : ty + 4}px) rotate(${angle}deg)`;
+                const baseTransform = `translate(${tx}px, ${playable ? ty - 1 : ty + 3}px) rotate(${angle}deg)`;
                 const activeTransform = isDraggingThis
                   ? `translate(${tx + tacticDrag.dx}px, ${ty + tacticDrag.dy - 36}px) scale(1.08) rotate(${(
                       tacticDrag.dx * 0.06
                     ).toFixed(1)}deg)`
                   : isInspected
-                    ? `translate(${tx}px, -48px) scale(1.22) rotate(0deg)`
+                    ? `translate(${tx}px, -42px) scale(1.16) rotate(0deg)`
                     : baseTransform;
 
                 return (
@@ -787,7 +849,7 @@ export function CardTcgWorkspace({
                         ? 'none'
                         : 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s, filter 0.2s, opacity 0.2s',
                     }}
-                    className={`animate-tcg-deal-hand absolute bottom-1 flex h-[124px] w-[106px] origin-bottom cursor-pointer touch-none flex-col justify-between rounded-[13px] border-2 bg-gradient-to-b from-[#13223e] to-[#091224] p-2 shadow-[0_10px_22px_rgba(0,0,0,0.65)] sm:h-[138px] sm:w-[122px] ${
+                    className={`animate-tcg-deal-hand absolute bottom-1 flex h-[100px] w-[96px] origin-bottom cursor-pointer touch-none flex-col justify-between rounded-[13px] border-2 bg-gradient-to-b from-[#13223e] to-[#091224] p-1.5 shadow-[0_10px_22px_rgba(0,0,0,0.65)] sm:h-[118px] sm:w-[114px] sm:p-2 lg:h-[130px] lg:w-[122px] ${
                       playable
                         ? isDefense
                           ? 'border-cyan-400 shadow-[0_8px_20px_rgba(0,0,0,0.7),0_0_14px_rgba(34,211,238,0.45)]'
@@ -814,11 +876,11 @@ export function CardTcgWorkspace({
                           {isDefense ? 'DEF' : 'ATQ'}
                         </span>
                       </div>
-                      <div className="font-display mt-1 truncate text-sm leading-tight font-black text-white sm:text-base">
+                      <div className="font-display mt-0.5 truncate text-[13px] leading-tight font-black text-white sm:mt-1 sm:text-base">
                         {card.shortTitle}
                         {card.id === 'steal' && stealChance > 0 ? ` ${stealChance}%` : ''}
                       </div>
-                      <div className="mt-0.5 line-clamp-3 text-[8.5px] leading-tight text-slate-300 sm:text-[9.5px]">
+                      <div className="mt-0.5 line-clamp-2 text-[8.5px] leading-tight text-slate-200 sm:line-clamp-3 sm:text-[9.5px]">
                         {card.description}
                       </div>
                     </div>

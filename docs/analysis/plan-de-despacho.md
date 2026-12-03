@@ -19,3 +19,12 @@ Documento de coordinación generado por **The Analyst** para alinear diseño UX,
 - Toda modificación al calendario, registro idempotente o localías de playoffs (`RN-008`, `RN-009`) debe validarse en `src/engine/__tests__/seasonEngine.test.ts`.
 - Todo cambio visual en `src/components/` o `src/index.css` debe pasar la auditoría `detect_ui_slop.py --strict` con 0 hallazgos `P0`/`P1`, conservar tokens CSS centralizados y garantizar contraste WCAG 2.2 AA (`>= 4.5:1`) incluso en colores dinámicos de franquicia.
 - Toda modificación documental en `docs/analysis/` y `docs/design/` debe aprobar `validate_analysis_docs.py --strict` y `audit_design_system.py --strict` con cero placeholders.
+
+## 3. Despacho Coordinado — Iteración 2.1 (Portrait Anti-Overlap, Ritmo -20%, Modo Cartas Exclusivo)
+
+| Frente | Responsable | Entregables y Criterio de Aceptación |
+| :--- | :--- | :--- |
+| **Organización y Alcance** | The Analyst | Coordinar frentes sin regresiones en motor de cartas ni liga de 10 clubes ficticios (*Liga del Barrio*). |
+| **Layout Portrait Anti-Overlap** | The Designer | Eliminar solapamiento del `<header>` en iOS, separar Broadcast Bug arriba del estadio en `< lg`, reubicar Duelo + Mazo en banda dedicada debajo del campo en `< lg` y sacar el título `TU MANO TÁCTICA` del abanico (`UX-09`–`UX-12`). |
+| **Ritmo (-20%) y Modo Cartas Único** | The Developer | Escalar coreografía (`k=0.78`), timers de revelación/Auto-IA y transiciones CSS (~1.25× duración); ocultar `Modo The Show` en `MainMenu.tsx` y normalizar `storage.ts` / `App.tsx` a `'cards'`. |
+| **Certificación y Evidencia** | The Tester | `npm test -- --run`, `npm run build` en verde y verificación visual en navegador real (`390x844` portrait y `1280x800` desktop). |

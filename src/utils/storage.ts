@@ -1,4 +1,5 @@
 import { TEAM_BY_ID } from '../data/leagueTeams';
+import { createInitialCardState } from '../engine/cardEngine';
 import type { AiSpeed, GameState, SeasonState } from '../types/baseball';
 
 const SEASON_KEY = 'beisbol-de-barrio:season:v2';
@@ -24,10 +25,10 @@ function isValidGameState(raw: unknown): raw is GameState {
 }
 
 function normalizeGameState(game: GameState): GameState {
-  const style = game.gameplayStyle === 'show' ? 'show' : 'cards';
   return {
     ...game,
-    gameplayStyle: style,
+    gameplayStyle: 'cards',
+    cardState: game.cardState ?? createInitialCardState(),
     seasonGameId: game.seasonGameId ?? null,
     playSeq: game.playSeq ?? game.playLog.length,
     away: {
@@ -68,7 +69,10 @@ export function loadSeason(): SeasonState | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     if (!isValidSeasonState(parsed)) return null;
-    return parsed;
+    return {
+      ...parsed,
+      gameplayStyle: 'cards',
+    };
   } catch {
     return null;
   }

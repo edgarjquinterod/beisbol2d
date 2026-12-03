@@ -101,20 +101,20 @@ function hashPlayVariant(play: PlayLogEntry): number {
 }
 
 function scaleChoreographyCartoon(ch: PlayChoreography): PlayChoreography {
-  const k = 0.62;
+  const k = 0.78;
   return {
     ...ch,
-    totalDurationMs: Math.max(280, Math.round(ch.totalDurationMs * k)),
+    totalDurationMs: Math.max(320, Math.round(ch.totalDurationMs * k)),
     impactMs: Math.round(ch.impactMs * k),
     ballSegments: ch.ballSegments.map((s) => ({
       ...s,
       startMs: Math.round(s.startMs * k),
-      endMs: Math.max(Math.round(s.startMs * k) + 80, Math.round(s.endMs * k)),
+      endMs: Math.max(Math.round(s.startMs * k) + 100, Math.round(s.endMs * k)),
     })),
     fielderMoves: ch.fielderMoves.map((m) => ({
       ...m,
       startMs: Math.round(m.startMs * k),
-      arriveMs: Math.max(Math.round(m.startMs * k) + 120, Math.round(m.arriveMs * k)),
+      arriveMs: Math.max(Math.round(m.startMs * k) + 150, Math.round(m.arriveMs * k)),
     })),
   };
 }

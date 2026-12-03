@@ -3,7 +3,6 @@ import {
   ArrowRight,
   BookOpen,
   Calendar,
-  Flame,
   Layers,
   Megaphone,
   Music,
@@ -27,8 +26,6 @@ import { TeamBadge } from './TeamBadge';
 
 type MenuView =
   | 'arcade'
-  | 'cards-hub'
-  | 'show-hub'
   | 'exhibition-step1'
   | 'exhibition-step2'
   | 'season-choice'
@@ -72,7 +69,6 @@ interface MainMenuProps {
 export function MainMenu({
   existingSeason,
   hasActiveGame,
-  activeGameStyle,
   onResumeActiveGame,
   onStartExhibition,
   onContinueSeason,
@@ -88,7 +84,6 @@ export function MainMenu({
   onClearAllData,
 }: MainMenuProps) {
   const [view, setView] = useState<MenuView>('arcade');
-  const [selectedStyle, setSelectedStyle] = useState<GameplayStyle>('cards');
 
   // Estado del wizard de Exhibición
   const [mode, setMode] = useState<GameMode>('ai');
@@ -116,22 +111,20 @@ export function MainMenu({
     ? existingSeason.standings[existingSeason.userTeamId]
     : null;
   const existingUserTeam = existingSeason ? getTeamById(existingSeason.userTeamId) : null;
-  const backHubView: MenuView = selectedStyle === 'cards' ? 'cards-hub' : 'show-hub';
 
-  /* -------------------- VISTA 1: PORTADA PRINCIPAL -------------------- */
+  /* -------------------- VISTA 1: PORTADA PRINCIPAL (MODO CARTAS) -------------------- */
   if (view === 'arcade') {
     return (
-      <div className="mx-auto flex min-h-[calc(100dvh-52px)] max-w-2xl flex-col items-center justify-center px-3 py-4 sm:px-4 sm:py-8">
-        <div className="w-full rounded-3xl border border-amber-400/25 bg-[var(--bg-surface)] p-4 text-center shadow-2xl sm:p-9">
+      <div className="mx-auto flex min-h-[calc(100dvh-52px)] max-w-xl flex-col items-center justify-center px-3 py-4 sm:px-4 sm:py-8">
+        <div className="w-full rounded-3xl border border-amber-400/25 bg-[var(--bg-surface)] p-4 text-center shadow-2xl sm:p-8">
           <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-0.5 text-[11px] font-extrabold tracking-widest text-amber-300 uppercase">
-            Liga del Barrio • 10 Clubes Originales
+            Liga del Barrio • Modo Cartas
           </div>
           <h1 className="font-display text-5xl tracking-wider text-white sm:text-6xl">
             BÉISBOL DE <span className="text-amber-400">BARRIO</span>
           </h1>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-300">
-            Elige cómo saltar al diamante: estrategia caricaturesca con cartas y Jokers o duelo
-            interactivo estilo The Show.
+            Mazo de 56 jugadas, 8 Jokers chuscos y mano de 3 cartas tácticas en el diamante.
           </p>
 
           {hasActiveGame && (
@@ -141,140 +134,18 @@ export function MainMenu({
               className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-emerald-300/60 bg-emerald-400 px-5 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-emerald-300 active:scale-[0.99]"
             >
               <Play className="h-4 w-4 fill-current" />
-              Continuar Partido Pausado (
-              {activeGameStyle === 'show' ? 'Modo The Show' : 'Modo Cartas'})
+              Continuar Partido Pausado
             </button>
           )}
 
-          {/* Dos Entradas Principales Separadas */}
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedStyle('cards');
-                setView('cards-hub');
-              }}
-              className="group flex cursor-pointer flex-col justify-between rounded-2xl border-2 border-amber-300/70 bg-gradient-to-br from-amber-400 to-orange-400 p-5 text-left text-slate-950 shadow-xl transition hover:-translate-y-0.5 hover:from-amber-300 hover:to-orange-300 active:scale-[0.99]"
-            >
-              <div>
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950/15">
-                    <Layers className="h-6 w-6" />
-                  </span>
-                  <span className="rounded-full bg-slate-950 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-amber-300 uppercase">
-                    Tablero
-                  </span>
-                </div>
-                <div className="font-display text-3xl leading-none tracking-wider">Modo Cartas</div>
-                <p className="mt-1.5 text-xs font-bold text-slate-900">
-                  Mazo de 56 jugadas, 8 Jokers chuscos y mano de 3 cartas tácticas.
-                </p>
-              </div>
-              <div className="mt-4 flex items-center gap-1.5 text-xs font-black uppercase">
-                Entrar al Tablero <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-              </div>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedStyle('show');
-                setView('show-hub');
-              }}
-              className="group flex cursor-pointer flex-col justify-between rounded-2xl border-2 border-sky-400/50 bg-gradient-to-br from-sky-950/90 to-slate-900 p-5 text-left text-white shadow-xl transition hover:-translate-y-0.5 hover:border-sky-300 active:scale-[0.99]"
-            >
-              <div>
-                <div className="mb-3 flex items-center justify-between">
-                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-400/20 text-sky-300">
-                    <Flame className="h-6 w-6" />
-                  </span>
-                  <span className="rounded-full bg-sky-400/20 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-sky-200 uppercase">
-                    Acción 2.5D
-                  </span>
-                </div>
-                <div className="font-display text-3xl leading-none tracking-wider text-sky-200">
-                  Modo The Show
-                </div>
-                <p className="mt-1.5 text-xs text-slate-300">
-                  PCI, timing al bat, medidor de pitcheo y fildeo en vivo con ratón o mando.
-                </p>
-              </div>
-              <div className="mt-4 flex items-center gap-1.5 text-xs font-black text-sky-300 uppercase">
-                Saltar al Campo <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
-              </div>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setConfirmClear(false);
-              setView('options');
-            }}
-            className="group mt-3 flex w-full cursor-pointer items-center justify-between rounded-2xl border border-slate-700 bg-[var(--bg-base)]/80 px-5 py-3.5 text-left text-white transition hover:border-slate-500 hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
-          >
-            <div className="flex items-center gap-3.5">
-              <Settings className="h-5 w-5 text-sky-300" />
-              <div>
-                <div className="font-display text-xl leading-none tracking-wider">Opciones</div>
-                <div className="mt-0.5 text-xs text-slate-300">
-                  Órgano de estadio, afición, vendedores, ritmo IA y datos guardados
-                </div>
-              </div>
-            </div>
-            <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-1" />
-          </button>
-
-          <div className="mt-5 flex justify-center">
-            <span className="font-mono-stats rounded-full border border-slate-700/80 bg-[var(--bg-base)]/80 px-3 py-1 text-[11px] font-semibold text-slate-400">
-              {getAppVersionLabel()}
-            </span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  /* -------------------- SUB-HUB: MODO CARTAS / MODO THE SHOW -------------------- */
-  if (view === 'cards-hub' || view === 'show-hub') {
-    const isCards = view === 'cards-hub';
-    return (
-      <div className="mx-auto flex min-h-[calc(100dvh-52px)] max-w-xl flex-col justify-center px-3 py-4 sm:px-4 sm:py-8">
-        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-6">
-          <div className="mb-4 flex items-center justify-between">
-            <button
-              type="button"
-              onClick={() => setView('arcade')}
-              className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-base)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" /> Portada
-            </button>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
-                isCards ? 'bg-amber-400/20 text-amber-300' : 'bg-sky-400/20 text-sky-300'
-              }`}
-            >
-              {isCards ? 'Modo Cartas' : 'Modo The Show'}
-            </span>
-          </div>
-
-          <h2 className="font-display text-4xl text-white">
-            {isCards ? 'Modo Cartas del Barrio' : 'Modo MLB The Show'}
-          </h2>
-          <p className="mt-1 text-xs text-slate-300">
-            {isCards
-              ? 'Voltea jugadas del mazo de 56 cartas, lanza tácticas antes del turno y ríete con los 8 Jokers.'
-              : 'Controla pitcheo, zona de strike, timing de swing y fildeo en vivo en el estadio.'}
-          </p>
-
-          <div className="mt-5 flex flex-col gap-3">
+          <div className="mt-5 flex flex-col gap-3 text-left">
             <button
               type="button"
               onClick={() => setView('exhibition-step1')}
-              className="group flex w-full cursor-pointer items-center justify-between rounded-2xl bg-amber-400 px-5 py-4 text-left text-slate-950 shadow-lg transition hover:bg-amber-300 active:scale-[0.99]"
+              className="group flex w-full cursor-pointer items-center justify-between rounded-2xl bg-gradient-to-r from-amber-400 to-orange-400 px-5 py-4 text-slate-950 shadow-xl transition hover:from-amber-300 hover:to-orange-300 active:scale-[0.99]"
             >
               <div className="flex items-center gap-3.5">
-                <Swords className="h-6 w-6" />
+                <Swords className="h-6 w-6 shrink-0" />
                 <div>
                   <div className="font-display text-2xl leading-none tracking-wider">Exhibición</div>
                   <div className="mt-0.5 text-xs font-bold text-slate-900">
@@ -282,16 +153,16 @@ export function MainMenu({
                   </div>
                 </div>
               </div>
-              <ArrowRight className="h-5 w-5 transition group-hover:translate-x-1" />
+              <ArrowRight className="h-5 w-5 shrink-0 transition group-hover:translate-x-1" />
             </button>
 
             <button
               type="button"
               onClick={() => setView(existingSeason ? 'season-choice' : 'season-step1')}
-              className="group flex w-full cursor-pointer items-center justify-between rounded-2xl border border-emerald-400/40 bg-[var(--bg-elevated)] px-5 py-4 text-left text-white transition hover:border-emerald-400 hover:bg-slate-800 active:scale-[0.99]"
+              className="group flex w-full cursor-pointer items-center justify-between rounded-2xl border border-emerald-400/40 bg-[var(--bg-elevated)] px-5 py-4 text-white transition hover:border-emerald-400 hover:bg-slate-800 active:scale-[0.99]"
             >
               <div className="flex items-center gap-3.5">
-                <Trophy className="h-6 w-6 text-emerald-400" />
+                <Trophy className="h-6 w-6 shrink-0 text-emerald-400" />
                 <div>
                   <div className="font-display text-2xl leading-none tracking-wider">
                     Temporada Liga del Barrio
@@ -303,29 +174,53 @@ export function MainMenu({
                   </div>
                 </div>
               </div>
-              <ArrowRight className="h-5 w-5 text-emerald-400 transition group-hover:translate-x-1" />
+              <ArrowRight className="h-5 w-5 shrink-0 text-emerald-400 transition group-hover:translate-x-1" />
             </button>
 
-            {isCards && (
-              <button
-                type="button"
-                onClick={() => setView('rules')}
-                className="group flex w-full cursor-pointer items-center justify-between rounded-2xl border border-slate-700 bg-[var(--bg-base)]/80 px-5 py-3.5 text-left text-white transition hover:border-amber-400/50 hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
-              >
-                <div className="flex items-center gap-3.5">
-                  <BookOpen className="h-5 w-5 text-amber-300" />
-                  <div>
-                    <div className="font-display text-xl leading-none tracking-wider">
-                      Reglas y Catálogo de Cartas
-                    </div>
-                    <div className="mt-0.5 text-xs text-slate-300">
-                      Mazo de 56 cartas, los 8 Jokers chuscos y las 8 cartas tácticas
-                    </div>
+            <button
+              type="button"
+              onClick={() => setView('rules')}
+              className="group flex w-full cursor-pointer items-center justify-between rounded-2xl border border-slate-700 bg-[var(--bg-base)]/80 px-5 py-3.5 text-white transition hover:border-amber-400/50 hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
+            >
+              <div className="flex items-center gap-3.5">
+                <BookOpen className="h-5 w-5 shrink-0 text-amber-300" />
+                <div>
+                  <div className="font-display text-xl leading-none tracking-wider">
+                    Reglas y Catálogo de Cartas
+                  </div>
+                  <div className="mt-0.5 text-xs text-slate-300">
+                    Mazo de 56 cartas, los 8 Jokers chuscos y las 8 cartas tácticas
                   </div>
                 </div>
-                <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-1" />
-              </button>
-            )}
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-1" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmClear(false);
+                setView('options');
+              }}
+              className="group flex w-full cursor-pointer items-center justify-between rounded-2xl border border-slate-700 bg-[var(--bg-base)]/80 px-5 py-3.5 text-white transition hover:border-slate-500 hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
+            >
+              <div className="flex items-center gap-3.5">
+                <Settings className="h-5 w-5 shrink-0 text-sky-300" />
+                <div>
+                  <div className="font-display text-xl leading-none tracking-wider">Opciones</div>
+                  <div className="mt-0.5 text-xs text-slate-300">
+                    Órgano de estadio, afición, vendedores, ritmo IA y datos guardados
+                  </div>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-slate-300 transition group-hover:translate-x-1" />
+            </button>
+          </div>
+
+          <div className="mt-5 flex justify-center">
+            <span className="font-mono-stats rounded-full border border-slate-700/80 bg-[var(--bg-base)]/80 px-3 py-1 text-[11px] font-semibold text-slate-300">
+              {getAppVersionLabel()}
+            </span>
           </div>
         </div>
       </div>
@@ -340,13 +235,13 @@ export function MainMenu({
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
-              onClick={() => setView(backHubView)}
+              onClick={() => setView('arcade')}
               className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-base)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Atrás
             </button>
             <span className="text-xs font-bold text-amber-300">
-              {selectedStyle === 'cards' ? 'Cartas' : 'The Show'} • Paso 1 de 2
+              Modo Cartas • Paso 1 de 2
             </span>
           </div>
 
@@ -437,7 +332,7 @@ export function MainMenu({
               <ArrowLeft className="h-3.5 w-3.5" /> Atrás
             </button>
             <span className="text-xs font-bold text-amber-300">
-              {selectedStyle === 'cards' ? 'Cartas' : 'The Show'} • Paso 2 de 2
+              Modo Cartas • Paso 2 de 2
             </span>
           </div>
 
@@ -585,7 +480,7 @@ export function MainMenu({
                 awayTeamId,
                 homeTeamId,
                 mode,
-                gameplayStyle: selectedStyle,
+                gameplayStyle: 'cards',
                 userSide,
                 totalInnings: exhInnings,
                 pitcherIndices: { away: awayPitcherIdx, home: homePitcherIdx },
@@ -607,10 +502,10 @@ export function MainMenu({
         <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-6">
           <button
             type="button"
-            onClick={() => setView(backHubView)}
+            onClick={() => setView('arcade')}
             className="mb-4 flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-base)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Atrás
+            <ArrowLeft className="h-3.5 w-3.5" /> Portada
           </button>
 
           <h2 className="font-display text-3xl text-emerald-300">Temporada Liga del Barrio</h2>
@@ -667,7 +562,7 @@ export function MainMenu({
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
-              onClick={() => setView(existingSeason ? 'season-choice' : backHubView)}
+              onClick={() => setView(existingSeason ? 'season-choice' : 'arcade')}
               className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-base)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Atrás
@@ -730,7 +625,7 @@ export function MainMenu({
               <ArrowLeft className="h-3.5 w-3.5" /> Atrás
             </button>
             <span className="text-xs font-bold text-emerald-300">
-              {selectedStyle === 'cards' ? 'Cartas' : 'The Show'} • Paso 2 de 2
+              Modo Cartas • Paso 2 de 2
             </span>
           </div>
 
@@ -813,12 +708,12 @@ export function MainMenu({
                 userTeamId: seasonTeamId,
                 scheduleLength,
                 totalInnings: seasonInnings,
-                gameplayStyle: selectedStyle,
+                gameplayStyle: 'cards',
               })
             }
             className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-emerald-400 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-emerald-300"
           >
-            <Trophy className="h-4 w-4" /> Iniciar Temporada ({selectedStyle === 'cards' ? 'Cartas' : 'The Show'})
+            <Trophy className="h-4 w-4" /> Iniciar Temporada
           </button>
         </div>
       </div>
@@ -1019,10 +914,10 @@ export function MainMenu({
         <div className="mb-4 flex items-center justify-between">
           <button
             type="button"
-            onClick={() => setView('cards-hub')}
+            onClick={() => setView('arcade')}
             className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-base)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Modo Cartas
+            <ArrowLeft className="h-3.5 w-3.5" /> Portada
           </button>
           <span className="text-xs font-bold text-amber-300">Reglamento Oficial de Cartas</span>
         </div>

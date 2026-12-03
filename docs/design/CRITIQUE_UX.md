@@ -47,6 +47,10 @@ Las consultas secundarias (**Tabla 21**, **Crónica** y **Box Score**) permanece
 | `UX-06` | `P2` | Tarjetas anidadas (`SLOP-03`), 9 azules hardcodeados sin usar tokens `:root` (`SLOP-07`) y botón artificial *"Salir"*. | **Resuelto** |
 | `UX-07` | `P2` | Fuegos artificiales infinitos, banner solapado con extra innings y animación de swing en `BB` sobre el bateador siguiente. | **Resuelto** |
 | `UX-08` | `P3` | Redundancia en etiqueta de botón final de temporada y falta de desglose de juegos de playoff y pitcheo por equipo. | **Resuelto** |
+| `UX-09` | `P0` | Encimamiento del `<header>` con la barra de estado en iPhone Safari por `viewport-fit=cover` sin holgura y cálculo rígido `calc(100dvh - 48px)`. | **Resuelto** (viewport estándar + shell `flex h-[100dvh] flex-col`) |
+| `UX-10` | `P0` | Píldoras de duelo y mazo derecho cubriendo Home, bateador, receptor, 3B y 1B en móvil portrait. | **Resuelto** (banda dedicada `Duelo + Mazo` debajo del estadio en `< lg` + `viewBox` portrait `120 96 960 612`) |
+| `UX-11` | `P0` | Cartas del abanico táctico tapando el encabezado `TU MANO TÁCTICA` / `FASE DEFENSIVA` por posicionamiento absoluto. | **Resuelto** (encabezado en flujo flex normal encima del abanico y altura calibrada de cartas) |
+| `UX-12` | `P1` | Broadcast Bug cubriendo gradas superiores en portrait y selector dual exponiendo `Modo The Show` frente a experiencia única de cartas. | **Resuelto** (Broadcast Bug separado en `< lg` y portada directa a Modo Cartas) |
 
 ---
 
