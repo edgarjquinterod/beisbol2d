@@ -1,6 +1,6 @@
 import { ArrowLeftRight, X } from 'lucide-react';
 import { useEffect } from 'react';
-import { getTeamById } from '../data/lmpTeams';
+import { getTeamById } from '../data/leagueTeams';
 import { formatEra, formatInningsPitched, getAvailableRelievers } from '../engine/gameEngine';
 import type { GameState } from '../types/baseball';
 import { TeamBadge } from './TeamBadge';

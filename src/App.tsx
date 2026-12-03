@@ -1,12 +1,12 @@
 import {
   ClipboardList,
   Home,
+  Layers,
   ListOrdered,
   LogOut,
   Music,
   Pause,
   Shield,
-  Table2,
   Trophy,
   Volume2,
   VolumeX,
@@ -17,27 +17,36 @@ import { AnimeCutIn, type AnimeCutInEvent } from './components/AnimeCutIn';
 import { BaseballBoard } from './components/BaseballBoard';
 import { BoxScoreModal } from './components/BoxScoreModal';
 import { BullpenModal } from './components/BullpenModal';
-import { DiceRoller, PlayByPlayFeed } from './components/DiceRoller';
-import { DiceTablePanel } from './components/DiceTablePanel';
+import { CardDeckGuidePanel } from './components/CardDeckGuidePanel';
+import {
+  CardTcgWorkspace,
+  type RevealingCardInfo,
+  type RevealPhase,
+} from './components/CardTableBar';
 import { LineupSidebar } from './components/LineupSidebar';
 import { MainMenu } from './components/MainMenu';
+import { PlayByPlayFeed } from './components/PlayByPlayFeed';
 import { SeasonHub } from './components/SeasonHub';
 import { ShowFieldingView } from './components/ShowFieldingView';
 import { ShowPlayfield } from './components/ShowPlayfield';
-import { getTeamById } from './data/lmpTeams';
+import { getTeamById } from './data/leagueTeams';
 import {
-  applyDiceRoll,
-  applyPitchInPlay,
-  changePitcher,
-  createGame,
-  isAiTurn,
-  rollDie,
+  aiMaybeArmTactical,
+  armTacticalCard,
+  drawPlayCard,
+  resolveEagleEyeChoice,
   simulateHalfInning,
-} from './engine/gameEngine';
+} from './engine/cardEngine';
 import type {
   LiveFieldingOutcome,
   PendingFieldingPlay,
 } from './engine/fieldingEngine';
+import {
+  applyPitchInPlay,
+  changePitcher,
+  createGame,
+  isAiTurn,
+} from './engine/gameEngine';
 import {
   createSeason,
   getPitcherRotationIndex,
@@ -55,10 +64,13 @@ import type {
   SeasonState,
 } from './types/baseball';
 import {
-  playDiceRollSound,
+  playCardDrawSlideSound,
+  playCardFlipSound,
+  playJokerSound,
   playOrganCharge,
   playOrganInningChange,
   playOutcomeSound,
+  playTacticalArmSound,
   startStadiumMusicLoop,
   startVendorCallsLoop,
   stopStadiumMusicLoop,
@@ -82,7 +94,7 @@ import {
 } from './utils/storage';
 
 type Screen = 'menu' | 'playing' | 'season';
-type InfoTab = 'table' | 'log' | 'lineup';
+type InfoTab = 'deck' | 'log' | 'lineup';
 
 function shouldRestorePlayingScreen(loadedGame: GameState | null): boolean {
   if (!loadedGame) return false;
@@ -101,7 +113,7 @@ export function App() {
   const activeSeasonGameId = activeGame?.seasonGameId ?? null;
   const isShowMode = activeGame?.gameplayStyle === 'show';
 
-  const [infoTab, setInfoTab] = useState<InfoTab>('table');
+  const [infoTab, setInfoTab] = useState<InfoTab>('deck');
   const [stadiumDrawerOpen, setStadiumDrawerOpen] = useState(false);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
   const [showBullpen, setShowBullpen] = useState(false);
@@ -112,15 +124,18 @@ export function App() {
   const [musicEnabled, setMusicEnabled] = useState<boolean>(() => loadMusicEnabled());
   const [vendorsEnabled, setVendorsEnabled] = useState<boolean>(() => loadVendorsEnabled());
   const [aiSpeed, setAiSpeed] = useState<AiSpeed>(() => loadAiSpeed());
-  const [displayedDice, setDisplayedDice] = useState<[number, number]>([1, 1]);
-  const [isRolling, setIsRolling] = useState(false);
+  const [autoAi, setAutoAi] = useState<boolean>(false);
+  const [isFlipping, setIsFlipping] = useState(false);
+  const [revealingCard, setRevealingCard] = useState<RevealingCardInfo | null>(null);
+  const [revealPhase, setRevealPhase] = useState<RevealPhase>('idle');
   const [playPulseKey, setPlayPulseKey] = useState(0);
   const [showBoxScore, setShowBoxScore] = useState(false);
   const [vendorShout, setVendorShout] = useState<VendorShoutEvent | null>(null);
   const [cutInEvent, setCutInEvent] = useState<AnimeCutInEvent | null>(null);
 
-  const rollLockRef = useRef(false);
-  const rollTimeoutRef = useRef<number | null>(null);
+  const flipLockRef = useRef(false);
+  const revealTimersRef = useRef<number[]>([]);
+  const revealSeqRef = useRef(0);
   const fieldReturnTimerRef = useRef<number | null>(null);
   const cutInTimerRef = useRef<number | null>(null);
   const cutInSeqRef = useRef(0);
@@ -157,11 +172,15 @@ export function App() {
     return () => stopStadiumMusicLoop(true);
   }, [musicEnabled, soundEnabled, screen]);
 
-  const cancelPendingRoll = useCallback(() => {
-    if (rollTimeoutRef.current !== null) {
-      window.clearTimeout(rollTimeoutRef.current);
-      rollTimeoutRef.current = null;
+  const clearRevealTimers = useCallback(() => {
+    for (const id of revealTimersRef.current) {
+      window.clearTimeout(id);
     }
+    revealTimersRef.current = [];
+  }, []);
+
+  const cancelPendingTurn = useCallback(() => {
+    clearRevealTimers();
     if (fieldReturnTimerRef.current !== null) {
       window.clearTimeout(fieldReturnTimerRef.current);
       fieldReturnTimerRef.current = null;
@@ -170,12 +189,14 @@ export function App() {
       window.clearTimeout(cutInTimerRef.current);
       cutInTimerRef.current = null;
     }
-    rollLockRef.current = false;
-    setIsRolling(false);
+    flipLockRef.current = false;
+    setIsFlipping(false);
+    setRevealingCard(null);
+    setRevealPhase('idle');
     setInFieldView(false);
     setPendingFielding(null);
     setCutInEvent(null);
-  }, []);
+  }, [clearRevealTimers]);
 
   const triggerCutIn = useCallback((evt: Omit<AnimeCutInEvent, 'id'>) => {
     if (cutInTimerRef.current !== null) {
@@ -189,7 +210,25 @@ export function App() {
     }, 1150);
   }, []);
 
-  useEffect(() => cancelPendingRoll, [cancelPendingRoll]);
+  const handleCardPlayEffects = useCallback(
+    (prev: GameState, nextState: GameState, playEvent: PlayLogEntry) => {
+      playOutcomeSound(
+        playEvent.effectiveCode,
+        soundEnabled,
+        musicEnabled,
+        nextState.isWalkOff,
+      );
+      if (
+        !nextState.isFinished &&
+        (nextState.half !== prev.half || nextState.inning !== prev.inning)
+      ) {
+        playOrganInningChange(musicEnabled);
+      }
+    },
+    [soundEnabled, musicEnabled],
+  );
+
+  useEffect(() => cancelPendingTurn, [cancelPendingTurn]);
 
   // Pregones aleatorios de vendedores del estadio
   useEffect(() => {
@@ -212,69 +251,121 @@ export function App() {
     };
   }, [screen, vendorsEnabled, soundEnabled, activeGame?.id, activeGame?.isFinished]);
 
-  const executeRoll = useCallback(() => {
+  const runRevealSequence = useCallback(
+    (
+      prev: GameState,
+      nextState: GameState,
+      playEvent: PlayLogEntry,
+      isFast: boolean,
+    ) => {
+      clearRevealTimers();
+      flipLockRef.current = true;
+      setIsFlipping(true);
+
+      const playedCard = nextState.cardState?.lastCardPlayed ?? {
+        instanceId: playEvent.id,
+        templateId: playEvent.effectiveCode.toLowerCase(),
+        title: playEvent.cardTitle ?? playEvent.outcome.label,
+        subtitle: playEvent.description,
+        emoji: playEvent.cardEmoji ?? '⚾',
+        code: playEvent.effectiveCode,
+        category: playEvent.isJoker ? ('joker' as const) : playEvent.outcome.category,
+      };
+
+      const key = ++revealSeqRef.current;
+      setRevealingCard({
+        key,
+        card: playedCard,
+        effectiveCode: playEvent.effectiveCode,
+        title: playEvent.cardTitle ?? playEvent.outcome.label,
+        subtitle: playEvent.description,
+      });
+      setRevealPhase('fly-in');
+
+      const tFlip = isFast ? 95 : 150;
+      const tOut = isFast ? 560 : 920;
+      const tDone = isFast ? 780 : 1200;
+
+      const id1 = window.setTimeout(() => {
+        setRevealPhase('flipped');
+        if (playEvent.isJoker) {
+          playJokerSound(soundEnabled);
+        } else {
+          playCardFlipSound(soundEnabled);
+        }
+      }, tFlip);
+
+      const id2 = window.setTimeout(() => {
+        setRevealPhase('fly-out');
+        setActiveGame(nextState);
+        setPlayPulseKey((k) => k + 1);
+        handleCardPlayEffects(prev, nextState, playEvent);
+      }, tOut);
+
+      const id3 = window.setTimeout(() => {
+        setRevealPhase('idle');
+        setRevealingCard(null);
+        setIsFlipping(false);
+        flipLockRef.current = false;
+        revealTimersRef.current = [];
+      }, tDone);
+
+      revealTimersRef.current = [id1, id2, id3];
+    },
+    [clearRevealTimers, soundEnabled, handleCardPlayEffects],
+  );
+
+  const executeDrawCard = useCallback(() => {
     const current = activeGameRef.current;
-    if (!current || current.isFinished || rollLockRef.current || current.gameplayStyle === 'show') {
+    if (
+      !current ||
+      current.isFinished ||
+      flipLockRef.current ||
+      current.gameplayStyle === 'show' ||
+      current.cardState?.eagleEyeChoices
+    ) {
       return;
     }
-    rollLockRef.current = true;
-    setIsRolling(true);
-    playDiceRollSound(soundEnabled);
 
-    const finalD1 = rollDie();
-    const finalD2 = rollDie();
-    setDisplayedDice([rollDie(), rollDie()]);
+    playCardDrawSlideSound(soundEnabled);
+    const prepped = isAiTurn(current) ? aiMaybeArmTactical(current) : current;
+    const { nextState, playEvent, awaitingEagleEye } = drawPlayCard(prepped);
 
-    const delay = isAiTurn(current) ? (aiSpeed === 'fast' ? 220 : 520) : 340;
-
-    rollTimeoutRef.current = window.setTimeout(() => {
-      rollTimeoutRef.current = null;
-      const latest = activeGameRef.current;
-      if (!latest || latest.isFinished) {
-        setIsRolling(false);
-        rollLockRef.current = false;
-        return;
-      }
-
-      const { nextState, playEvent } = applyDiceRoll(latest, finalD1, finalD2);
-      setDisplayedDice([finalD1, finalD2]);
+    if (awaitingEagleEye || !playEvent) {
       setActiveGame(nextState);
-      setPlayPulseKey((k) => k + 1);
-      setIsRolling(false);
-      rollLockRef.current = false;
+      return;
+    }
 
-      playOutcomeSound(
-        playEvent.effectiveCode,
-        soundEnabled,
-        musicEnabled,
-        nextState.isWalkOff,
-      );
-      if (
-        !nextState.isFinished &&
-        (nextState.half !== latest.half || nextState.inning !== latest.inning)
-      ) {
-        playOrganInningChange(musicEnabled);
-      }
-    }, delay);
-  }, [aiSpeed, soundEnabled, musicEnabled]);
+    runRevealSequence(
+      current,
+      nextState,
+      playEvent,
+      isAiTurn(current) && aiSpeed === 'fast',
+    );
+  }, [aiSpeed, soundEnabled, runRevealSequence]);
 
+  // Auto-IA opcional en Modo Cartas
   useEffect(() => {
     if (screen !== 'playing' || !activeGame || activeGame.isFinished) return;
     if (activeGame.gameplayStyle === 'show') return;
-    if (!isAiTurn(activeGame) || isRolling) return;
+    if (!autoAi || !isAiTurn(activeGame) || isFlipping) return;
+    if (activeGame.cardState?.eagleEyeChoices) return;
 
     const hadCelebration = Boolean(
       activeGame.lastPlay &&
-        (activeGame.lastPlay.effectiveCode === 'HR' || activeGame.lastPlay.runsScored > 0),
+        (activeGame.lastPlay.effectiveCode === 'HR' ||
+          activeGame.lastPlay.isJoker ||
+          activeGame.lastPlay.runsScored > 0),
     );
-    const pauseMs = aiSpeed === 'fast' ? 750 : hadCelebration ? 2500 : 1900;
+    const pauseMs = aiSpeed === 'fast' ? 650 : hadCelebration ? 1850 : 1250;
     const timer = window.setTimeout(() => {
-      executeRoll();
+      executeDrawCard();
     }, pauseMs);
 
     return () => window.clearTimeout(timer);
-  }, [screen, activeGame, isRolling, aiSpeed, executeRoll]);
+  }, [screen, activeGame, autoAi, isFlipping, aiSpeed, executeDrawCard]);
 
+  // Teclado global (Escape para modales, Espacio para sacar carta / lanzar a IA)
   useEffect(() => {
     if (screen !== 'playing' || !activeGame) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -297,8 +388,9 @@ export function App() {
         return;
       }
       if (activeGame.gameplayStyle === 'show') return;
-      if (activeGame.isFinished || showBoxScore || showExitConfirm) return;
-      if (e.code === 'Space' && !isAiTurn(activeGame)) {
+      if (activeGame.isFinished || showBoxScore || showBullpen || showExitConfirm) return;
+      if (activeGame.cardState?.eagleEyeChoices) return;
+      if (e.code === 'Space' && !(isAiTurn(activeGame) && autoAi)) {
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (
           tag === 'INPUT' ||
@@ -310,23 +402,63 @@ export function App() {
           return;
         }
         e.preventDefault();
-        executeRoll();
+        executeDrawCard();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, activeGame, showBoxScore, showBullpen, showExitConfirm, stadiumDrawerOpen, executeRoll]);
+  }, [
+    screen,
+    activeGame,
+    autoAi,
+    showBoxScore,
+    showBullpen,
+    showExitConfirm,
+    stadiumDrawerOpen,
+    executeDrawCard,
+  ]);
+
+  const handleArmTactical = useCallback(
+    (side: 'away' | 'home', instanceId: string) => {
+      const prev = activeGameRef.current;
+      if (!prev || prev.isFinished || flipLockRef.current) return;
+      try {
+        const { nextState, playEvent } = armTacticalCard(prev, side, instanceId);
+        playTacticalArmSound(soundEnabled);
+        setActiveGame(nextState);
+        if (playEvent) {
+          setPlayPulseKey((k) => k + 1);
+          handleCardPlayEffects(prev, nextState, playEvent);
+        }
+      } catch {
+        // Ignorar doble clic o jugada inválida
+      }
+    },
+    [soundEnabled, handleCardPlayEffects],
+  );
+
+  const handleResolveEagleEye = useCallback(
+    (chosenIndex: 0 | 1) => {
+      const prev = activeGameRef.current;
+      if (!prev || prev.isFinished || !prev.cardState?.eagleEyeChoices) return;
+      playCardDrawSlideSound(soundEnabled);
+      const { nextState, playEvent } = resolveEagleEyeChoice(prev, chosenIndex);
+      if (playEvent) {
+        runRevealSequence(prev, nextState, playEvent, false);
+      } else {
+        setActiveGame(nextState);
+      }
+    },
+    [soundEnabled, runRevealSequence],
+  );
 
   const handleSimulateHalfInning = () => {
     const prev = activeGameRef.current;
-    if (!prev || prev.isFinished || rollLockRef.current || isRolling) return;
-    cancelPendingRoll();
+    if (!prev || prev.isFinished || flipLockRef.current || isFlipping) return;
+    cancelPendingTurn();
     const next = simulateHalfInning(prev);
     setActiveGame(next);
     setPlayPulseKey((k) => k + 1);
-    if (next.lastPlay) {
-      setDisplayedDice([next.lastPlay.d1, next.lastPlay.d2]);
-    }
     if (next.isWalkOff) {
       playOrganCharge(musicEnabled);
     } else if (!next.isFinished && (next.half !== prev.half || next.inning !== prev.inning)) {
@@ -336,7 +468,7 @@ export function App() {
 
   const handleChangePitcher = (side: 'away' | 'home', newPitcherId: string) => {
     const prev = activeGameRef.current;
-    if (!prev || prev.isFinished || rollLockRef.current) return;
+    if (!prev || prev.isFinished || flipLockRef.current) return;
     const next = changePitcher(prev, side, newPitcherId);
     setActiveGame(next);
   };
@@ -432,7 +564,7 @@ export function App() {
     totalInnings: 3 | 5 | 9;
     pitcherIndices: { away: number; home: number };
   }) => {
-    cancelPendingRoll();
+    cancelPendingTurn();
     const game = createGame(getTeamById(config.awayTeamId), getTeamById(config.homeTeamId), {
       mode: config.mode,
       gameplayStyle: config.gameplayStyle,
@@ -442,8 +574,7 @@ export function App() {
       seasonGameId: null,
     });
     setActiveGame(game);
-    setInfoTab(config.gameplayStyle === 'show' ? 'log' : 'table');
-    setDisplayedDice([1, 1]);
+    setInfoTab(config.gameplayStyle === 'show' ? 'log' : 'deck');
     setPlayPulseKey(0);
     setStadiumDrawerOpen(false);
     setShowExitConfirm(false);
@@ -455,16 +586,15 @@ export function App() {
 
   const handleRematch = () => {
     if (!activeGame) return;
-    cancelPendingRoll();
+    cancelPendingTurn();
     const game = createGame(getTeamById(activeGame.away.teamId), getTeamById(activeGame.home.teamId), {
       mode: activeGame.mode,
-      gameplayStyle: activeGame.gameplayStyle ?? 'show',
+      gameplayStyle: activeGame.gameplayStyle ?? 'cards',
       userSide: activeGame.userSide,
       totalInnings: activeGame.totalInnings,
       seasonGameId: null,
     });
     setActiveGame(game);
-    setDisplayedDice([1, 1]);
     setPlayPulseKey(0);
     if (musicEnabled) {
       triggerOrganRiff(true, soundEnabled);
@@ -477,7 +607,7 @@ export function App() {
     totalInnings: 3 | 5 | 9;
     gameplayStyle: GameplayStyle;
   }) => {
-    cancelPendingRoll();
+    cancelPendingTurn();
     const nextSeason = createSeason(
       config.userTeamId,
       config.scheduleLength,
@@ -491,10 +621,10 @@ export function App() {
 
   const handlePlaySeasonGame = (scheduled: ScheduledGame) => {
     if (!season) return;
-    cancelPendingRoll();
+    cancelPendingTurn();
     const pIdx = getPitcherRotationIndex(scheduled.round);
     const userSide = scheduled.homeTeamId === season.userTeamId ? 'home' : 'away';
-    const style = season.gameplayStyle ?? 'show';
+    const style = season.gameplayStyle ?? 'cards';
     const game = createGame(getTeamById(scheduled.awayTeamId), getTeamById(scheduled.homeTeamId), {
       mode: 'ai',
       gameplayStyle: style,
@@ -505,8 +635,7 @@ export function App() {
       seasonGameId: scheduled.id,
     });
     setActiveGame(game);
-    setInfoTab(style === 'show' ? 'log' : 'table');
-    setDisplayedDice([1, 1]);
+    setInfoTab(style === 'show' ? 'log' : 'deck');
     setPlayPulseKey(0);
     setStadiumDrawerOpen(false);
     setShowExitConfirm(false);
@@ -517,7 +646,7 @@ export function App() {
   };
 
   const handleFinishAndReturnToSeason = () => {
-    cancelPendingRoll();
+    cancelPendingTurn();
     if (season && activeGame && activeGame.isFinished && activeSeasonGameId) {
       const updated = recordSeasonGameResult(season, activeSeasonGameId, activeGame);
       setSeason(updated);
@@ -533,7 +662,7 @@ export function App() {
         if (activeSeasonGameId) {
           handleFinishAndReturnToSeason();
         } else {
-          cancelPendingRoll();
+          cancelPendingTurn();
           setActiveGame(null);
           setScreen('menu');
         }
@@ -546,13 +675,13 @@ export function App() {
   };
 
   const handlePauseToHome = () => {
-    cancelPendingRoll();
+    cancelPendingTurn();
     setShowExitConfirm(false);
     setScreen('menu');
   };
 
   const handleAbandonGame = () => {
-    cancelPendingRoll();
+    cancelPendingTurn();
     const wasSeason = Boolean(season && activeSeasonGameId);
     setShowExitConfirm(false);
     setActiveGame(null);
@@ -585,8 +714,7 @@ export function App() {
           >
             <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400" />
             <span>
-              <span className="hidden sm:inline">TABLERO </span>BÉISBOL{' '}
-              <span className="text-amber-400">LMP</span>
+              BÉISBOL DE <span className="text-amber-400">BARRIO</span>
             </span>
           </button>
 
@@ -601,9 +729,7 @@ export function App() {
                   }}
                   aria-label="Ver Lineup"
                   title="Ver Lineup"
-                  className={`hidden h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-surface)] px-2.5 text-xs font-bold text-slate-200 hover:bg-slate-800 sm:flex sm:h-9 sm:px-3 ${
-                    isShowMode ? '' : 'lg:hidden'
-                  }`}
+                  className="hidden h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-surface)] px-2.5 text-xs font-bold text-slate-200 hover:bg-slate-800 sm:flex sm:h-9 sm:px-3"
                 >
                   <ListOrdered className="h-4 w-4 text-emerald-300" />
                   <span className="hidden sm:inline">Lineup</span>
@@ -625,29 +751,29 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    setInfoTab((cur) => (isShowMode && cur === 'table' ? 'log' : cur));
+                    setInfoTab((cur) => (isShowMode && cur === 'deck' ? 'log' : cur));
                     setStadiumDrawerOpen((v) => !v);
                   }}
                   aria-label={
                     isShowMode
                       ? `Crónica (${activeGame.playLog.length})`
-                      : 'Tabla 21, Crónica y Lineup'
+                      : 'Mazo y Crónica'
                   }
-                  title={isShowMode ? 'Crónica y Lineup' : 'Tabla 21 y Crónica'}
+                  title={isShowMode ? 'Crónica y Lineup' : 'Mazo y Crónica'}
                   className={`flex h-8 cursor-pointer items-center gap-1 rounded-xl border px-2 text-xs font-bold transition sm:h-9 sm:gap-1.5 sm:px-3 ${
                     stadiumDrawerOpen
                       ? 'border-amber-400 bg-amber-400 text-slate-950'
                       : 'border-slate-700 bg-[var(--bg-surface)] text-amber-200 hover:bg-slate-800'
                   }`}
                 >
-                  <Table2 className="h-4 w-4 shrink-0" />
+                  <Layers className="h-4 w-4 shrink-0" />
                   <span className="font-mono-stats text-[10px] sm:hidden">
                     {activeGame.playLog.length}
                   </span>
                   <span className="hidden sm:inline">
                     {isShowMode
                       ? `Crónica (${activeGame.playLog.length})`
-                      : 'Tabla 21 y Crónica'}
+                      : 'Mazo y Crónica'}
                   </span>
                 </button>
 
@@ -726,6 +852,7 @@ export function App() {
         <MainMenu
           existingSeason={season}
           hasActiveGame={Boolean(activeGame && !activeGame.isFinished)}
+          activeGameStyle={activeGame?.gameplayStyle}
           onResumeActiveGame={() => setScreen('playing')}
           onStartExhibition={handleStartExhibition}
           onContinueSeason={() => setScreen('season')}
@@ -739,7 +866,7 @@ export function App() {
           aiSpeed={aiSpeed}
           onChangeAiSpeed={setAiSpeed}
           onClearAllData={() => {
-            cancelPendingRoll();
+            cancelPendingTurn();
             setSeason(null);
             setActiveGame(null);
           }}
@@ -753,7 +880,7 @@ export function App() {
           onSimulateNextRound={() => setSeason((s) => (s ? simulateNextRound(s) : s))}
           onSimulatePlayoffs={() => setSeason((s) => (s ? simulateRemainingPlayoffs(s) : s))}
           onResetSeason={() => {
-            cancelPendingRoll();
+            cancelPendingTurn();
             setSeason(null);
             setActiveGame(null);
             setScreen('menu');
@@ -762,7 +889,7 @@ export function App() {
         />
       )}
 
-      {/* PANTALLA DE JUEGO: MLB THE SHOW (2.5D + TRANSICIÓN AL ESTADIO) O CLÁSICO 2D6 */}
+      {/* PANTALLA DE JUEGO: MLB THE SHOW O MODO CARTAS */}
       {screen === 'playing' && activeGame && (
         <main className="relative w-full overflow-hidden">
           {isShowMode && pendingFielding ? (
@@ -797,63 +924,34 @@ export function App() {
               vendorShout={vendorShout}
             />
           ) : (
-            <div className="flex min-h-[calc(100dvh-48px)] flex-col justify-between bg-[var(--bg-base)] lg:block lg:min-h-0">
-              <BaseballBoard
-                game={activeGame}
-                playPulseKey={playPulseKey}
-                vendorShout={vendorShout}
-              />
-
-              {/* Controles clásicos 2d6 cuando gameplayStyle !== 'show' */}
-              <div
-                aria-live="polite"
-                className="z-20 flex flex-col gap-2 px-2.5 pt-1.5 lg:pointer-events-none lg:absolute lg:bottom-3 lg:left-3 lg:max-w-md lg:p-0"
-              >
-                {activeGame.lastPlay && (
-                  <div className="pointer-events-auto rounded-2xl border border-slate-700/80 bg-[var(--bg-surface)]/92 px-3.5 py-2 text-xs text-slate-200 shadow-2xl backdrop-blur-md">
-                    <span className="font-mono-stats mr-2 rounded bg-amber-400/20 px-1.5 py-0.5 text-[11px] font-bold text-amber-300">
-                      [{activeGame.lastPlay.d1}-{activeGame.lastPlay.d2}]
-                    </span>
-                    {activeGame.lastPlay.description}
-                  </div>
-                )}
-              </div>
-
-              <div className="pb-safe z-20 px-2.5 pt-1.5 lg:absolute lg:right-3 lg:bottom-3 lg:w-[325px] lg:p-0">
-                <DiceRoller
-                  game={activeGame}
-                  displayedDice={displayedDice}
-                  isRolling={isRolling}
-                  aiSpeed={aiSpeed}
-                  onChangeAiSpeed={setAiSpeed}
-                  onRoll={executeRoll}
-                  onSimulateHalfInning={handleSimulateHalfInning}
-                  onChangePitcher={handleChangePitcher}
-                  onOpenBoxScore={() => setShowBoxScore(true)}
-                  onBackToMenu={
-                    activeSeasonGameId ? handleFinishAndReturnToSeason : handleAbandonGame
-                  }
-                  onRematch={!activeSeasonGameId ? handleRematch : undefined}
-                  isSeasonGame={Boolean(activeSeasonGameId)}
-                  seasonBatters={activeSeasonGameId ? season?.batterStats : undefined}
-                  seasonPitchers={activeSeasonGameId ? season?.pitcherStats : undefined}
-                  compact
-                />
-              </div>
-            </div>
+            <CardTcgWorkspace
+              game={activeGame}
+              playPulseKey={playPulseKey}
+              vendorShout={vendorShout}
+              isFlipping={isFlipping}
+              revealingCard={revealingCard}
+              revealPhase={revealPhase}
+              aiSpeed={aiSpeed}
+              autoAi={autoAi}
+              onToggleAutoAi={() => setAutoAi((v) => !v)}
+              onChangeAiSpeed={setAiSpeed}
+              onDrawCard={executeDrawCard}
+              onArmTactical={handleArmTactical}
+              onResolveEagleEye={handleResolveEagleEye}
+              onSimulateHalfInning={handleSimulateHalfInning}
+              onOpenBullpen={() => setShowBullpen(true)}
+              onOpenBoxScore={() => setShowBoxScore(true)}
+              onBackToMenu={
+                activeSeasonGameId ? handleFinishAndReturnToSeason : handleAbandonGame
+              }
+              onRematch={!activeSeasonGameId ? handleRematch : undefined}
+              isSeasonGame={Boolean(activeSeasonGameId)}
+              seasonBatters={activeSeasonGameId ? season?.batterStats : undefined}
+              seasonPitchers={activeSeasonGameId ? season?.pitcherStats : undefined}
+            />
           )}
 
-          <AnimeCutIn event={cutInEvent} />
-
-          {/* Costado Izquierdo: Lineup en Vivo (en modo clásico escritorio; en The Show bajo demanda) */}
-          {!isShowMode && (
-            <div className="z-20 hidden lg:absolute lg:top-3 lg:left-3 lg:block">
-              <LineupSidebar
-                game={activeGame}
-                seasonBatters={activeSeasonGameId ? season?.batterStats : undefined}
-              />
-            </div>
-          )}
+          {isShowMode && <AnimeCutIn event={cutInEvent} />}
 
           {/* En modo The Show durante la vista aérea de jugada, botón para volver al plato al instante */}
           {isShowMode && inFieldView && !activeGame.isFinished && (
@@ -883,7 +981,7 @@ export function App() {
               <aside
                 aria-label="Panel informativo del partido"
                 onClick={(e) => e.stopPropagation()}
-                className="pb-safe max-h-[80dvh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-700 bg-[var(--bg-surface)]/98 p-4 shadow-2xl backdrop-blur-md lg:pointer-events-auto lg:absolute lg:top-3 lg:right-3 lg:max-h-[calc(100dvh-80px)] lg:w-[430px] lg:rounded-2xl lg:border lg:p-3.5"
+                className="pb-safe max-h-[80dvh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-700 bg-[var(--bg-surface)]/98 p-4 shadow-2xl backdrop-blur-md lg:pointer-events-auto lg:absolute lg:top-3 lg:right-3 lg:max-h-[calc(100dvh-80px)] lg:w-[440px] lg:rounded-2xl lg:border lg:p-3.5"
               >
                 <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-slate-600 lg:hidden" />
                 <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -891,12 +989,12 @@ export function App() {
                     {!isShowMode && (
                       <button
                         type="button"
-                        onClick={() => setInfoTab('table')}
+                        onClick={() => setInfoTab('deck')}
                         className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold lg:py-1 ${
-                          infoTab === 'table' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
+                          infoTab === 'deck' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
                         }`}
                       >
-                        Tabla 21
+                        Mazo 56
                       </button>
                     )}
                     <button
@@ -912,8 +1010,8 @@ export function App() {
                       type="button"
                       onClick={() => setInfoTab('lineup')}
                       className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold lg:py-1 ${
-                        isShowMode ? '' : 'lg:hidden'
-                      } ${infoTab === 'lineup' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'}`}
+                        infoTab === 'lineup' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
+                      }`}
                     >
                       Lineup
                     </button>
@@ -927,8 +1025,8 @@ export function App() {
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-                {infoTab === 'table' && !isShowMode ? (
-                  <DiceTablePanel activeKey={activeGame.lastPlay?.outcome.key ?? null} bare />
+                {infoTab === 'deck' && !isShowMode ? (
+                  <CardDeckGuidePanel cardState={activeGame.cardState} bare />
                 ) : infoTab === 'lineup' ? (
                   <LineupSidebar
                     game={activeGame}
@@ -938,7 +1036,7 @@ export function App() {
                 ) : (
                   <PlayByPlayFeed
                     game={activeGame}
-                    maxHeightClass="max-h-[55dvh] lg:max-h-[340px]"
+                    maxHeightClass="max-h-[55dvh] lg:max-h-[360px]"
                   />
                 )}
               </aside>

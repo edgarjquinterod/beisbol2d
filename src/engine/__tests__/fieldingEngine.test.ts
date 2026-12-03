@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getTeamById } from '../../data/lmpTeams';
+import { getTeamById } from '../../data/leagueTeams';
 import { createGame } from '../gameEngine';
 import {
   computeBallArcProfile,
@@ -12,7 +12,7 @@ import {
 } from '../fieldingEngine';
 
 function makeShowTestGame() {
-  return createGame(getTeamById('cul'), getTeamById('hmo'), {
+  return createGame(getTeamById('tac'), getTeamById('cac'), {
     mode: 'ai',
     gameplayStyle: 'show',
     userSide: 'home',

@@ -1,4 +1,4 @@
-export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.1.2';
+export const APP_VERSION = typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '2.0.0';
 export const APP_BUILD_HASH =
   typeof __APP_BUILD_HASH__ !== 'undefined' ? __APP_BUILD_HASH__ : 'local';
 

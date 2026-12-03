@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getTeamById } from '../../data/lmpTeams';
+import { getTeamById } from '../../data/leagueTeams';
 import {
   applyPitchBall,
   applyPitchInPlay,
@@ -11,8 +11,8 @@ import {
 import { createPitchPlan, evaluateSwing, evaluateTakePitch } from '../showEngine';
 
 describe('Motor MLB The Show (Conteo B-S, Física PCI, Robo y Bullpen)', () => {
-  const away = getTeamById('cul');
-  const home = getTeamById('hmo');
+  const away = getTeamById('tac');
+  const home = getTeamById('cac');
 
   it('maneja conteo B-S-O: 4 bolas = BB, foul con 2 strikes no poncha, 3er strike = SO', () => {
     let g = createGame(away, home, {

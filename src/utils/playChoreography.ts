@@ -92,6 +92,33 @@ function pickNearestRole(pt: Point, candidates: FielderRole[]): FielderRole {
   return best;
 }
 
+function hashPlayVariant(play: PlayLogEntry): number {
+  let sum = play.inning * 7 + play.outsAfter * 3;
+  for (let i = 0; i < play.id.length; i++) {
+    sum += play.id.charCodeAt(i);
+  }
+  return Math.abs(sum) % 3;
+}
+
+function scaleChoreographyCartoon(ch: PlayChoreography): PlayChoreography {
+  const k = 0.62;
+  return {
+    ...ch,
+    totalDurationMs: Math.max(280, Math.round(ch.totalDurationMs * k)),
+    impactMs: Math.round(ch.impactMs * k),
+    ballSegments: ch.ballSegments.map((s) => ({
+      ...s,
+      startMs: Math.round(s.startMs * k),
+      endMs: Math.max(Math.round(s.startMs * k) + 80, Math.round(s.endMs * k)),
+    })),
+    fielderMoves: ch.fielderMoves.map((m) => ({
+      ...m,
+      startMs: Math.round(m.startMs * k),
+      arriveMs: Math.max(Math.round(m.startMs * k) + 120, Math.round(m.arriveMs * k)),
+    })),
+  };
+}
+
 /**
  * Construye la coreografía determinista de pelota y movimientos de fildeadores
  * para cualquier jugada registrada en PlayLogEntry sobre el lienzo 1200x720.
@@ -101,8 +128,17 @@ function pickNearestRole(pt: Point, candidates: FielderRole[]): FielderRole {
 export function buildPlayChoreography(
   play: PlayLogEntry,
   landing?: BallLanding | null,
+  compactCartoon = false,
 ): PlayChoreography {
-  const variant = (play.d1 * 7 + play.d2 * 3 + play.inning + play.outsAfter) % 3;
+  const core = buildBasePlayChoreography(play, landing);
+  return compactCartoon ? scaleChoreographyCartoon(core) : core;
+}
+
+function buildBasePlayChoreography(
+  play: PlayLogEntry,
+  landing?: BallLanding | null,
+): PlayChoreography {
+  const variant = hashPlayVariant(play);
   const landed = landing ? clampLandingPoint(landing) : null;
   const pitchSeg: BallSegment = {
     from: STADIUM_GEOM.MOUND,
@@ -136,12 +172,13 @@ export function buildPlayChoreography(
       };
 
     case 'BB':
+    case 'HBP':
       return {
         totalDurationMs: 420,
         ballSegments: [
           {
             from: STADIUM_GEOM.MOUND,
-            to: STADIUM_GEOM.CATCHER_POS,
+            to: play.effectiveCode === 'HBP' ? { x: STADIUM_GEOM.HOME.x - 18, y: STADIUM_GEOM.HOME.y } : STADIUM_GEOM.CATCHER_POS,
             startMs: 0,
             endMs: 280,
             arcLift: 8,
@@ -155,6 +192,104 @@ export function buildPlayChoreography(
         showStrikeoutK: false,
         isHomeRun: false,
       };
+
+    case 'WP':
+      return {
+        totalDurationMs: 520,
+        ballSegments: [
+          {
+            from: STADIUM_GEOM.MOUND,
+            to: { x: STADIUM_GEOM.CATCHER_POS.x + (variant === 0 ? -34 : 34), y: STADIUM_GEOM.CATCHER_POS.y + 18 },
+            startMs: 0,
+            endMs: 360,
+            arcLift: 12,
+            isTrail: true,
+            kind: 'pitch',
+          },
+        ],
+        fielderMoves: [],
+        impactPoint: null,
+        impactMs: 360,
+        showContactFlash: false,
+        showStrikeoutK: false,
+        isHomeRun: false,
+      };
+
+    case 'BUNT': {
+      const buntTarget: Point = variant === 0 ? { x: 560, y: 598 } : { x: 640, y: 598 };
+      const role: FielderRole = variant === 0 ? '3B' : '1B';
+      return {
+        totalDurationMs: 980,
+        ballSegments: [
+          pitchSeg,
+          {
+            from: STADIUM_GEOM.HOME,
+            to: buntTarget,
+            startMs: 220,
+            endMs: 520,
+            arcLift: 4,
+            isTrail: true,
+            kind: 'hit',
+          },
+          {
+            from: buntTarget,
+            to: { x: 724, y: 562 },
+            startMs: 560,
+            endMs: 880,
+            arcLift: 16,
+            isTrail: true,
+            kind: 'throw',
+          },
+        ],
+        fielderMoves: [
+          { role, target: buntTarget, startMs: 220, arriveMs: 520, isPrimary: true },
+          { role: '1B', target: { x: 724, y: 562 }, startMs: 240, arriveMs: 620, isPrimary: false },
+        ],
+        impactPoint: buntTarget,
+        impactMs: 520,
+        showContactFlash: true,
+        showStrikeoutK: false,
+        isHomeRun: false,
+      };
+    }
+
+    case 'ERR': {
+      const errTarget: Point =
+        variant === 0 ? { x: 518, y: 486 } : variant === 1 ? { x: 682, y: 486 } : { x: 472, y: 544 };
+      const errRole: FielderRole = variant === 0 ? 'SS' : variant === 1 ? '2B' : '3B';
+      return {
+        totalDurationMs: 1120,
+        ballSegments: [
+          pitchSeg,
+          {
+            from: STADIUM_GEOM.HOME,
+            to: errTarget,
+            startMs: 220,
+            endMs: 620,
+            arcLift: 10,
+            isTrail: true,
+            kind: 'hit',
+          },
+          {
+            from: errTarget,
+            to: { x: errTarget.x + 28, y: errTarget.y - 26 },
+            startMs: 650,
+            endMs: 960,
+            arcLift: 14,
+            isTrail: true,
+            kind: 'throw',
+          },
+        ],
+        fielderMoves: [
+          { role: errRole, target: errTarget, startMs: 220, arriveMs: 620, isPrimary: true },
+        ],
+        impactPoint: errTarget,
+        impactMs: 620,
+        showContactFlash: true,
+        showStrikeoutK: false,
+        isHomeRun: false,
+      };
+    }
 
     case 'GO': {
       const groundTarget: Point =

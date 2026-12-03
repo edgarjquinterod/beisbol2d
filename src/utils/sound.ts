@@ -266,7 +266,7 @@ const ORGAN_TRACKS: [number, number, number][][] = [
     [329.63, 0.16, 2.74],
     [392.0, 0.5, 2.92],
   ],
-  // 2. Jarabe Tapatío / Ambiente LMP
+  // 2. Jarabe Tapatío / Ambiente de Barrio
   [
     [523.25, 0.14, 0.0],
     [587.33, 0.14, 0.16],
@@ -446,11 +446,57 @@ export function stopVendorCallsLoop(): void {
   }
 }
 
-export function playDiceRollSound(enabled: boolean): void {
+export function playCardDrawSlideSound(enabled: boolean): void {
   if (!enabled) return;
-  playTone(230, 0.045, 'square', 0.055, 0);
-  playTone(320, 0.045, 'square', 0.055, 0.055);
-  playTone(270, 0.05, 'square', 0.06, 0.11);
+  const ctx = getAudioContext();
+  if (ctx && sfxMasterGain) {
+    try {
+      const dur = 0.095;
+      const sampleCount = Math.floor(ctx.sampleRate * dur);
+      const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) {
+        data[i] = (Math.random() * 2 - 1) * (1 - i / sampleCount);
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1400, ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(2800, ctx.currentTime + dur);
+      filter.Q.value = 1.4;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.14, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(sfxMasterGain);
+      src.start();
+    } catch {
+      // Ignore audio errors
+    }
+  }
+  playTone(290, 0.04, 'triangle', 0.055, 0.01);
+}
+
+export function playCardFlipSound(enabled: boolean): void {
+  if (!enabled) return;
+  playTone(420, 0.032, 'triangle', 0.075, 0);
+  playTone(680, 0.05, 'triangle', 0.085, 0.03);
+}
+
+export function playTacticalArmSound(enabled: boolean): void {
+  if (!enabled) return;
+  playTone(440, 0.05, 'sine', 0.08, 0);
+  playTone(660, 0.07, 'sine', 0.09, 0.045);
+}
+
+export function playJokerSound(enabled: boolean): void {
+  if (!enabled) return;
+  playTone(380, 0.06, 'triangle', 0.11, 0);
+  playTone(620, 0.06, 'triangle', 0.11, 0.06);
+  playTone(480, 0.06, 'square', 0.08, 0.12);
+  playTone(840, 0.14, 'triangle', 0.12, 0.18);
 }
 
 /** Golpe seco del lanzamiento en la mascota del catcher */
@@ -508,10 +554,25 @@ export function playOutcomeSound(
       }
       break;
     case 'BB':
+    case 'HBP':
       if (soundEnabled) {
         playTone(440, 0.1, 'sine', 0.09, 0);
         playTone(554.37, 0.14, 'sine', 0.09, 0.1);
         playCrowdReaction('applause', 0.65, 0.08);
+      }
+      break;
+    case 'ERR':
+    case 'WP':
+      if (soundEnabled) {
+        playTone(310, 0.08, 'triangle', 0.1, 0);
+        playTone(465, 0.11, 'triangle', 0.1, 0.08);
+        playCrowdReaction('cheer', 0.7, 0.08);
+      }
+      break;
+    case 'BUNT':
+      if (soundEnabled) {
+        playTone(240, 0.05, 'triangle', 0.1, 0);
+        playCrowdReaction('applause', 0.7, 0.08);
       }
       break;
     case 'DP':

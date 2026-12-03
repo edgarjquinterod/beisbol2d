@@ -1,6 +1,6 @@
 import { ArrowRight, Crosshair, Gamepad2, Shield, Sparkles } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getTeamById } from '../data/lmpTeams';
+import { getTeamById } from '../data/leagueTeams';
 import {
   ALL_FIELDER_ROLES,
   computeBallArcProfile,

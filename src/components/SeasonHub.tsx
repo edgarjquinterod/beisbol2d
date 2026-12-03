@@ -1,6 +1,6 @@
 import { ArrowLeft, Award, BarChart3, Calendar, FastForward, Play, RotateCcw, Trophy } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { getTeamById, LMP_TEAMS } from '../data/lmpTeams';
+import { getTeamById, LEAGUE_TEAMS } from '../data/leagueTeams';
 import {
   formatBattingAvg,
   formatEra,
@@ -59,7 +59,7 @@ export function SeasonHub({
   const minQualifiedOuts = Math.max(3, completedRounds * 3);
 
   // Líderes de bateo y pitcheo
-  const allBatters = LMP_TEAMS.flatMap((t) =>
+  const allBatters = LEAGUE_TEAMS.flatMap((t) =>
     t.lineup.map((b) => ({
       batter: b,
       team: t,
@@ -83,7 +83,7 @@ export function SeasonHub({
     .sort((a, b) => (b.stat?.rbi ?? 0) - (a.stat?.rbi ?? 0) || (b.stat?.hr ?? 0) - (a.stat?.hr ?? 0))
     .slice(0, 6);
 
-  const allPitchers = LMP_TEAMS.flatMap((t) =>
+  const allPitchers = LEAGUE_TEAMS.flatMap((t) =>
     t.pitchers.map((p) => ({
       pitcher: p,
       team: t,
@@ -267,7 +267,7 @@ export function SeasonHub({
       {tab === 'standings' && (
         <div className="overflow-hidden rounded-2xl border border-slate-800 bg-[var(--bg-surface)] shadow-xl">
           <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-            <h2 className="font-display text-xl text-amber-300">Tabla General LMP</h2>
+            <h2 className="font-display text-xl text-amber-300">Tabla General Liga del Barrio</h2>
             <span className="text-xs text-emerald-300">Top 4 clasifican a Playoffs</span>
           </div>
           <div className="overflow-x-auto">
@@ -475,7 +475,7 @@ export function SeasonHub({
                 aria-label="Seleccionar equipo para ver estadísticas"
                 className="rounded-xl border border-slate-700 bg-[var(--bg-base)] px-3 py-1.5 text-xs font-bold text-white"
               >
-                {LMP_TEAMS.map((t) => (
+                {LEAGUE_TEAMS.map((t) => (
                   <option key={t.id} value={t.id}>
                     {t.name}
                   </option>
@@ -719,7 +719,7 @@ export function SeasonHub({
 
               <div className="flex flex-col gap-4">
                 <h3 className="font-display text-2xl text-emerald-300">
-                  Serie Final LMP (Al mejor de 5)
+                  Serie Final Liga del Barrio (Al mejor de 5)
                 </h3>
                 {season.finalSeries ? (
                   <div className="rounded-2xl border border-amber-400/50 bg-[var(--bg-base)]/90 p-5">

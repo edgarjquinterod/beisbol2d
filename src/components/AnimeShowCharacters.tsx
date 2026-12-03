@@ -19,7 +19,7 @@ interface AnimePitcherProps {
 }
 
 /**
- * Pitcher con sprite anime de estudio retintado al color del equipo LMP,
+ * Pitcher con sprite anime de estudio retintado al color del equipo,
  * plantado proporcionalmente sobre el caucho de la lomita.
  */
 export function AnimeShowPitcher({

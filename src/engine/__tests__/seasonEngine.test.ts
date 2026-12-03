@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { getTeamById } from '../../data/lmpTeams';
-import { createGame, simulateFullGame } from '../gameEngine';
+import { getTeamById } from '../../data/leagueTeams';
+import { simulateFullGame } from '../cardEngine';
+import { createGame } from '../gameEngine';
 import {
   createSeason,
   getNextUserGame,
@@ -10,16 +11,16 @@ import {
   sortStandings,
 } from '../seasonEngine';
 
-describe('Motor de Temporada LMP y Playoffs', () => {
+describe('Motor de Temporada Liga del Barrio y Playoffs', () => {
   it('genera calendario round-robin válido de 9 y 18 jornadas con 10 equipos', () => {
-    const s9 = createSeason('hmo', 9, 5);
+    const s9 = createSeason('tac', 9, 5);
     expect(s9.schedule).toHaveLength(45);
-    const s18 = createSeason('hmo', 18, 5);
+    const s18 = createSeason('tac', 18, 5);
     expect(s18.schedule).toHaveLength(90);
   });
 
   it('acumula estadísticas, avanza jornadas, respeta localías de playoffs y corona campeón', () => {
-    let season = createSeason('hmo', 9, 3);
+    let season = createSeason('tac', 9, 3);
 
     const g1 = getNextUserGame(season)!;
     expect(g1).toBeTruthy();

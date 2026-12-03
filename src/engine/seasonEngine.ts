@@ -1,4 +1,4 @@
-import { getTeamById, LMP_TEAMS } from '../data/lmpTeams';
+import { getTeamById, LEAGUE_TEAMS } from '../data/leagueTeams';
 import type {
   BatterStats,
   GameplayStyle,
@@ -9,7 +9,7 @@ import type {
   SeasonState,
   StandingRow,
 } from '../types/baseball';
-import { simulateFullGame } from './gameEngine';
+import { simulateFullGame } from './cardEngine';
 
 function generateRoundRobinSchedule(
   teamIds: string[],
@@ -60,7 +60,7 @@ function generateRoundRobinSchedule(
 
 function initStandings(): Record<string, StandingRow> {
   const map: Record<string, StandingRow> = {};
-  for (const team of LMP_TEAMS) {
+  for (const team of LEAGUE_TEAMS) {
     map[team.id] = {
       teamId: team.id,
       w: 0,
@@ -75,7 +75,7 @@ function initStandings(): Record<string, StandingRow> {
 
 function initSeasonBatterStats(): Record<string, BatterStats> {
   const map: Record<string, BatterStats> = {};
-  for (const team of LMP_TEAMS) {
+  for (const team of LEAGUE_TEAMS) {
     for (const batter of team.lineup) {
       map[batter.id] = {
         playerId: batter.id,
@@ -99,7 +99,7 @@ function initSeasonBatterStats(): Record<string, BatterStats> {
 
 function initSeasonPitcherStats(): Record<string, PitcherStats> {
   const map: Record<string, PitcherStats> = {};
-  for (const team of LMP_TEAMS) {
+  for (const team of LEAGUE_TEAMS) {
     for (const pitcher of team.pitchers) {
       map[pitcher.id] = {
         playerId: pitcher.id,
@@ -123,9 +123,9 @@ export function createSeason(
   userTeamId: string,
   scheduleLength: 9 | 18,
   totalInnings: 3 | 5 | 9,
-  gameplayStyle: GameplayStyle = 'show',
+  gameplayStyle: GameplayStyle = 'cards',
 ): SeasonState {
-  const teamIds = LMP_TEAMS.map((t) => t.id);
+  const teamIds = LEAGUE_TEAMS.map((t) => t.id);
   return {
     id: `season-${Date.now()}`,
     createdAt: new Date().toISOString(),
@@ -539,9 +539,9 @@ export function recordSeasonGameResult(
       const w2 = semifinals[1].winnerId!;
       const [higher, lower] = rankOf(w1) <= rankOf(w2) ? [w1, w2] : [w2, w1];
       const finalSeries = buildPlayoffSeries(
-        'final-lmp',
+        'final-barrio',
         'final',
-        'Serie Final LMP',
+        'Serie Final Liga del Barrio',
         higher,
         lower,
         3,

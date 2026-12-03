@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { getTeamById } from '../data/lmpTeams';
+import { getTeamById } from '../data/leagueTeams';
 import { formatBattingAvg } from '../engine/gameEngine';
 import type { BatterStats, GameState } from '../types/baseball';
 import { TeamBadge } from './TeamBadge';

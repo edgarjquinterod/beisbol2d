@@ -1,6 +1,6 @@
 import { X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { getTeamById } from '../data/lmpTeams';
+import { getTeamById } from '../data/leagueTeams';
 import {
   formatBattingAvg,
   formatEra,

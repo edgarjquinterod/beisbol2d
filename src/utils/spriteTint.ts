@@ -136,7 +136,7 @@ async function generateTintedSprite(src: string, primaryHex: string): Promise<st
 }
 
 /**
- * Retinta dinámicamente un sprite anime azul cobalto al color primario del equipo LMP,
+ * Retinta dinámicamente un sprite anime azul cobalto al color primario del equipo,
  * preservando cel-shading, sombras y contornos originales con caché global en memoria.
  */
 export function useTeamSprite(src: string, primaryHex: string): string {

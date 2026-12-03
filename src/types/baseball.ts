@@ -9,24 +9,91 @@ export type OutcomeCode =
   | 'FO'
   | 'PO'
   | 'DP'
-  | 'SF';
+  | 'SF'
+  | 'ERR'
+  | 'HBP'
+  | 'WP'
+  | 'BUNT';
 
-export type OutcomeCategory = 'hr' | 'hit' | 'walk' | 'out';
+export type OutcomeCategory = 'hr' | 'hit' | 'walk' | 'out' | 'event' | 'joker';
 
-export interface DiceOutcomeEntry {
+export interface PlayOutcomeSummary {
   key: string;
-  d1: number;
-  d2: number;
   code: OutcomeCode;
   label: string;
   shortLabel: string;
   category: OutcomeCategory;
-  column: 0 | 1 | 2;
+}
+
+export type PlayCardCategory = 'hr' | 'hit' | 'walk' | 'out' | 'event' | 'joker';
+
+export type JokerEffectId =
+  | 'brawl'
+  | 'dog_on_field'
+  | 'blind_ump'
+  | 'crazy_bounce'
+  | 'beer_vendor'
+  | 'stadium_wave'
+  | 'broken_glove'
+  | 'corked_bat';
+
+export interface PlayCard {
+  instanceId: string;
+  templateId: string;
+  title: string;
+  subtitle: string;
+  emoji: string;
+  code: OutcomeCode;
+  category: PlayCardCategory;
+  jokerId?: JokerEffectId;
+}
+
+export type TacticalCardSide = 'offense' | 'defense';
+
+export type TacticalCardId =
+  | 'steal'
+  | 'bunt'
+  | 'clutch_swing'
+  | 'eagle_eye'
+  | 'golden_glove'
+  | 'tight_pitch'
+  | 'intentional_walk'
+  | 'infield_in';
+
+export interface TacticalCard {
+  instanceId: string;
+  id: TacticalCardId;
+  side: TacticalCardSide;
+  title: string;
+  shortTitle: string;
+  description: string;
+  emoji: string;
+  immediate: boolean;
+}
+
+export interface CardGameState {
+  drawPile: PlayCard[];
+  discardPile: PlayCard[];
+  reshuffleCount: number;
+  hands: {
+    away: TacticalCard[];
+    home: TacticalCard[];
+  };
+  armedOffense: TacticalCard | null;
+  armedDefense: TacticalCard | null;
+  eagleEyeChoices: PlayCard[] | null;
+  lastCardPlayed: PlayCard | null;
+  lastTacticalTriggered: string | null;
+  lastJokerPopup: {
+    title: string;
+    subtitle: string;
+    emoji: string;
+  } | null;
 }
 
 export type Position = 'C' | '1B' | '2B' | '3B' | 'SS' | 'LF' | 'CF' | 'RF' | 'DH';
 
-export type GameplayStyle = 'show' | 'dice';
+export type GameplayStyle = 'show' | 'cards';
 export type PitchType = '4SFB' | 'SL' | 'CB' | 'CH';
 export type SwingType = 'normal' | 'contact' | 'power' | 'bunt';
 
@@ -64,16 +131,16 @@ export interface Pitcher {
 }
 
 export type EmblemKind =
-  | 'orange'
-  | 'tomato'
-  | 'archer'
-  | 'deer'
-  | 'horse'
-  | 'cane'
-  | 'eagle'
-  | 'cotton'
-  | 'jaguar'
-  | 'tribe';
+  | 'taco'
+  | 'cactus'
+  | 'shark'
+  | 'coyote'
+  | 'volcano'
+  | 'chili'
+  | 'bolt'
+  | 'pirate'
+  | 'bull'
+  | 'raccoon';
 
 export interface Team {
   id: string;
@@ -171,10 +238,13 @@ export interface PlayLogEntry {
   batterNumber: number;
   pitcherId: string;
   pitcherName: string;
-  d1: number;
-  d2: number;
-  outcome: DiceOutcomeEntry;
+  outcome: PlayOutcomeSummary;
   effectiveCode: OutcomeCode;
+  cardTag?: string;
+  cardTitle?: string;
+  cardEmoji?: string;
+  isJoker?: boolean;
+  tacticalNote?: string;
   runsScored: number;
   rbi: number;
   outsAfter: number;
@@ -212,6 +282,7 @@ export interface GameState {
   pitcherStamina: { away: number; home: number };
   lastPitchFeedback: PitchFeedback | null;
   lastBallLanding: BallLanding | null;
+  cardState?: CardGameState;
   bases: BasesState;
   away: TeamGameSlice;
   home: TeamGameSlice;

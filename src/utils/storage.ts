@@ -1,12 +1,12 @@
-import { TEAM_BY_ID } from '../data/lmpTeams';
+import { TEAM_BY_ID } from '../data/leagueTeams';
 import type { AiSpeed, GameState, SeasonState } from '../types/baseball';
 
-const SEASON_KEY = 'tablero-beisbol-lmp:season:v1';
-const QUICK_GAME_KEY = 'tablero-beisbol-lmp:active-game:v1';
-const SOUND_KEY = 'tablero-beisbol-lmp:sound:v1';
-const MUSIC_KEY = 'tablero-beisbol-lmp:music:v1';
-const VENDORS_KEY = 'tablero-beisbol-lmp:vendors:v1';
-const AI_SPEED_KEY = 'tablero-beisbol-lmp:ai-speed:v1';
+const SEASON_KEY = 'beisbol-de-barrio:season:v2';
+const QUICK_GAME_KEY = 'beisbol-de-barrio:active-game:v2';
+const SOUND_KEY = 'beisbol-de-barrio:sound:v2';
+const MUSIC_KEY = 'beisbol-de-barrio:music:v2';
+const VENDORS_KEY = 'beisbol-de-barrio:vendors:v2';
+const AI_SPEED_KEY = 'beisbol-de-barrio:ai-speed:v2';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -24,8 +24,10 @@ function isValidGameState(raw: unknown): raw is GameState {
 }
 
 function normalizeGameState(game: GameState): GameState {
+  const style = game.gameplayStyle === 'show' ? 'show' : 'cards';
   return {
     ...game,
+    gameplayStyle: style,
     seasonGameId: game.seasonGameId ?? null,
     playSeq: game.playSeq ?? game.playLog.length,
     away: {

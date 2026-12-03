@@ -27,78 +27,83 @@ export function TeamBadge({ team, size = 'md', className = '' }: TeamBadgeProps)
       }}
       title={team.name}
     >
-      <svg viewBox="0 0 48 48" className="h-[74%] w-[74%]" aria-hidden="true">
-        {team.emblem === 'orange' && (
+      <svg viewBox="0 0 48 48" className="h-[76%] w-[76%]" aria-hidden="true">
+        {team.emblem === 'taco' && (
           <g>
-            <circle cx="24" cy="26" r="14" fill="#FB923C" stroke="#FFF7ED" strokeWidth="2.5" />
-            <path d="M24 12 C27 6, 33 7, 31 13 Z" fill="#22C55E" />
-            <circle cx="19" cy="23" r="1.5" fill="#FFF7ED" />
-            <circle cx="28" cy="29" r="1.5" fill="#FFF7ED" />
+            <path d="M9 30 Q24 12 39 30 Z" fill="#FDE047" stroke="#090D16" strokeWidth="2" strokeLinejoin="round" />
+            <path d="M12 27 Q18 22 24 26 Q30 22 36 27" fill="none" stroke="#22C55E" strokeWidth="2.6" strokeLinecap="round" />
+            <circle cx="19" cy="24" r="2" fill="#EF4444" />
+            <circle cx="29" cy="24" r="2" fill="#EF4444" />
+            <circle cx="24" cy="21" r="1.8" fill="#FB923C" />
           </g>
         )}
-        {team.emblem === 'tomato' && (
+        {team.emblem === 'cactus' && (
           <g>
-            <circle cx="24" cy="26" r="13.5" fill="#EF4444" stroke="#FEF2F2" strokeWidth="2.5" />
-            <path d="M18 14 L24 9 L30 14 L26 16 L24 13 L22 16 Z" fill="#22C55E" />
-            <path d="M17 26 Q24 33 31 26" stroke="#FEF2F2" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+            <rect x="20" y="10" width="8" height="27" rx="4" fill="#4ADE80" stroke="#052E16" strokeWidth="2" />
+            <path d="M20 24 H14 Q11 24 11 20 V16" fill="none" stroke="#4ADE80" strokeWidth="5" strokeLinecap="round" />
+            <path d="M28 21 H34 Q37 21 37 17 V13" fill="none" stroke="#4ADE80" strokeWidth="5" strokeLinecap="round" />
+            <circle cx="24" cy="9" r="3" fill="#FDE047" />
           </g>
         )}
-        {team.emblem === 'archer' && (
+        {team.emblem === 'shark' && (
           <g>
-            <path d="M14 34 Q28 24 14 14" stroke="#F8FAFC" strokeWidth="3" fill="none" strokeLinecap="round" />
-            <line x1="12" y1="24" x2="36" y2="24" stroke="#FBBF24" strokeWidth="2.8" strokeLinecap="round" />
-            <polygon points="37,24 31,20 31,28" fill="#FBBF24" />
+            <path d="M11 33 Q24 27 37 33" fill="none" stroke="#7DD3FC" strokeWidth="2.5" strokeLinecap="round" />
+            <path d="M14 31 Q18 14 31 11 Q26 22 32 31 Z" fill="#E2E8F0" stroke="#0F172A" strokeWidth="2" strokeLinejoin="round" />
+            <circle cx="22" cy="21" r="1.8" fill="#0F172A" />
           </g>
         )}
-        {team.emblem === 'deer' && (
+        {team.emblem === 'coyote' && (
           <g>
-            <path d="M15 11 L19 19 M15 15 L12 12 M33 11 L29 19 M33 15 L36 12" stroke="#FDE68A" strokeWidth="2.5" strokeLinecap="round" />
-            <polygon points="18,19 30,19 24,36" fill="#F8FAFC" stroke="#7F1D1D" strokeWidth="1.5" />
-            <circle cx="24" cy="34" r="2.2" fill="#EF4444" />
+            <polygon points="13,12 20,19 28,19 35,12 34,29 24,37 14,29" fill="#FDE68A" stroke="#0F172A" strokeWidth="2" strokeLinejoin="round" />
+            <polygon points="18,22 22,24 18,26" fill="#0F172A" />
+            <polygon points="30,22 26,24 30,26" fill="#0F172A" />
+            <polygon points="22,30 26,30 24,33" fill="#B91C1C" />
           </g>
         )}
-        {team.emblem === 'horse' && (
+        {team.emblem === 'volcano' && (
           <g>
-            <circle cx="24" cy="24" r="14" fill="none" stroke="#FACC15" strokeWidth="3" />
-            <path d="M15 28 L24 14 L33 28 Z" fill="#FACC15" />
-            <circle cx="24" cy="23" r="3" fill="#0F172A" />
+            <polygon points="9,36 18,19 30,19 39,36" fill="#334155" stroke="#0F172A" strokeWidth="2" strokeLinejoin="round" />
+            <path d="M18 19 L21 24 L24 20 L27 24 L30 19 Z" fill="#FB923C" />
+            <circle cx="24" cy="12" r="3.5" fill="#FACC15" />
+            <circle cx="17" cy="14" r="2.2" fill="#FB923C" />
+            <circle cx="31" cy="14" r="2.2" fill="#FB923C" />
           </g>
         )}
-        {team.emblem === 'cane' && (
+        {team.emblem === 'chili' && (
           <g>
-            <line x1="18" y1="36" x2="18" y2="12" stroke="#FDE047" strokeWidth="4" strokeLinecap="round" />
-            <line x1="28" y1="36" x2="28" y2="14" stroke="#86EFAC" strokeWidth="4" strokeLinecap="round" />
-            <line x1="14" y1="20" x2="32" y2="20" stroke="#14532D" strokeWidth="2" />
-            <line x1="14" y1="28" x2="32" y2="28" stroke="#14532D" strokeWidth="2" />
+            <path d="M17 15 Q34 16 32 35 Q20 35 15 21 Z" fill="#EF4444" stroke="#111827" strokeWidth="2" strokeLinejoin="round" />
+            <path d="M17 15 Q13 10 10 12" fill="none" stroke="#4ADE80" strokeWidth="3" strokeLinecap="round" />
+            <circle cx="22" cy="22" r="1.8" fill="#FEF2F2" />
           </g>
         )}
-        {team.emblem === 'eagle' && (
+        {team.emblem === 'bolt' && (
           <g>
-            <path d="M10 20 L24 14 L38 20 L31 32 L24 27 L17 32 Z" fill="#F8FAFC" stroke="#F59E0B" strokeWidth="2" />
-            <polygon points="24,20 27,25 21,25" fill="#F59E0B" />
+            <polygon points="26,8 13,26 23,26 20,40 35,21 25,21" fill="#FACC15" stroke="#0F172A" strokeWidth="2" strokeLinejoin="round" />
           </g>
         )}
-        {team.emblem === 'cotton' && (
+        {team.emblem === 'pirate' && (
           <g>
-            <circle cx="19" cy="23" r="7" fill="#F8FAFC" />
-            <circle cx="29" cy="23" r="7" fill="#F8FAFC" />
-            <circle cx="24" cy="17" r="7" fill="#FFFFFF" />
-            <path d="M17 32 L24 28 L31 32 L24 37 Z" fill="#38BDF8" />
+            <line x1="12" y1="35" x2="36" y2="14" stroke="#E2E8F0" strokeWidth="3" strokeLinecap="round" />
+            <line x1="12" y1="14" x2="36" y2="35" stroke="#E2E8F0" strokeWidth="3" strokeLinecap="round" />
+            <circle cx="24" cy="23" r="8.5" fill="#F8FAFC" stroke="#0F172A" strokeWidth="2" />
+            <circle cx="21" cy="22" r="1.8" fill="#0F172A" />
+            <circle cx="27" cy="22" r="1.8" fill="#EF4444" />
           </g>
         )}
-        {team.emblem === 'jaguar' && (
+        {team.emblem === 'bull' && (
           <g>
-            <polygon points="14,14 20,18 28,18 34,14 33,30 24,36 15,30" fill="#F59E0B" stroke="#0F172A" strokeWidth="2" />
-            <circle cx="20" cy="24" r="2.2" fill="#38BDF8" />
-            <circle cx="28" cy="24" r="2.2" fill="#38BDF8" />
-            <polygon points="22,29 26,29 24,32" fill="#0F172A" />
+            <path d="M10 15 Q10 23 18 22 M38 15 Q38 23 30 22" fill="none" stroke="#FEF3C7" strokeWidth="3.2" strokeLinecap="round" />
+            <polygon points="16,19 32,19 29,34 24,37 19,34" fill="#9A3412" stroke="#0F172A" strokeWidth="2" strokeLinejoin="round" />
+            <circle cx="24" cy="34" r="3" fill="none" stroke="#FACC15" strokeWidth="2" />
           </g>
         )}
-        {team.emblem === 'tribe' && (
+        {team.emblem === 'raccoon' && (
           <g>
-            <path d="M12 31 L24 12 L36 31 Z" fill="none" stroke="#FDA4AF" strokeWidth="2.8" strokeLinejoin="round" />
-            <path d="M18 31 L24 20 L30 31 Z" fill="#FFF1F2" />
-            <circle cx="24" cy="12" r="2.5" fill="#FDE047" />
+            <polygon points="12,15 19,18 29,18 36,15 34,31 24,36 14,31" fill="#CBD5E1" stroke="#0F172A" strokeWidth="2" strokeLinejoin="round" />
+            <rect x="14" y="21" width="20" height="6" rx="3" fill="#1E1B4B" />
+            <circle cx="19" cy="24" r="1.7" fill="#FDE047" />
+            <circle cx="29" cy="24" r="1.7" fill="#FDE047" />
+            <circle cx="24" cy="31" r="2" fill="#0F172A" />
           </g>
         )}
       </svg>

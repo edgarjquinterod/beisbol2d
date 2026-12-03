@@ -3,6 +3,8 @@ import {
   ArrowRight,
   BookOpen,
   Calendar,
+  Flame,
+  Layers,
   Megaphone,
   Music,
   Play,
@@ -10,7 +12,6 @@ import {
   Settings,
   SlidersHorizontal,
   Swords,
-  Table2,
   Trash2,
   Trophy,
   Users,
@@ -18,14 +19,16 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useState } from 'react';
-import { getTeamById, LMP_TEAMS } from '../data/lmpTeams';
+import { getTeamById, LEAGUE_TEAMS } from '../data/leagueTeams';
 import type { AiSpeed, GameMode, GameplayStyle, SeasonState } from '../types/baseball';
 import { getAppVersionLabel } from '../utils/version';
-import { DiceTablePanel } from './DiceTablePanel';
+import { CardDeckGuidePanel } from './CardDeckGuidePanel';
 import { TeamBadge } from './TeamBadge';
 
 type MenuView =
   | 'arcade'
+  | 'cards-hub'
+  | 'show-hub'
   | 'exhibition-step1'
   | 'exhibition-step2'
   | 'season-choice'
@@ -37,6 +40,7 @@ type MenuView =
 interface MainMenuProps {
   existingSeason: SeasonState | null;
   hasActiveGame: boolean;
+  activeGameStyle?: GameplayStyle;
   onResumeActiveGame: () => void;
   onStartExhibition: (config: {
     awayTeamId: string;
@@ -68,6 +72,7 @@ interface MainMenuProps {
 export function MainMenu({
   existingSeason,
   hasActiveGame,
+  activeGameStyle,
   onResumeActiveGame,
   onStartExhibition,
   onContinueSeason,
@@ -83,25 +88,24 @@ export function MainMenu({
   onClearAllData,
 }: MainMenuProps) {
   const [view, setView] = useState<MenuView>('arcade');
+  const [selectedStyle, setSelectedStyle] = useState<GameplayStyle>('cards');
 
   // Estado del wizard de Exhibición
   const [mode, setMode] = useState<GameMode>('ai');
-  const [exhStyle, setExhStyle] = useState<GameplayStyle>('show');
-  const [awayTeamId, setAwayTeamId] = useState<string>('cul');
-  const [homeTeamId, setHomeTeamId] = useState<string>('hmo');
+  const [awayTeamId, setAwayTeamId] = useState<string>('tac');
+  const [homeTeamId, setHomeTeamId] = useState<string>('cac');
   const [awayPitcherIdx, setAwayPitcherIdx] = useState<number>(0);
   const [homePitcherIdx, setHomePitcherIdx] = useState<number>(0);
   const [userSide, setUserSide] = useState<'away' | 'home'>('home');
   const [exhInnings, setExhInnings] = useState<3 | 5 | 9>(9);
 
   // Estado del wizard de Temporada
-  const [seasonTeamId, setSeasonTeamId] = useState<string>('hmo');
+  const [seasonTeamId, setSeasonTeamId] = useState<string>('tac');
   const [scheduleLength, setScheduleLength] = useState<9 | 18>(9);
   const [seasonInnings, setSeasonInnings] = useState<3 | 5 | 9>(9);
-  const [seasonStyle, setSeasonStyle] = useState<GameplayStyle>('show');
 
   // Estado de Opciones
-  const [showDiceRef, setShowDiceRef] = useState(false);
+  const [showDeckRef, setShowDeckRef] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
 
   const awayTeam = getTeamById(awayTeamId);
@@ -112,31 +116,158 @@ export function MainMenu({
     ? existingSeason.standings[existingSeason.userTeamId]
     : null;
   const existingUserTeam = existingSeason ? getTeamById(existingSeason.userTeamId) : null;
+  const backHubView: MenuView = selectedStyle === 'cards' ? 'cards-hub' : 'show-hub';
 
-  /* -------------------- VISTA 1: MENÚ PRINCIPAL -------------------- */
+  /* -------------------- VISTA 1: PORTADA PRINCIPAL -------------------- */
   if (view === 'arcade') {
     return (
       <div className="mx-auto flex min-h-[calc(100dvh-52px)] max-w-2xl flex-col items-center justify-center px-3 py-4 sm:px-4 sm:py-8">
         <div className="w-full rounded-3xl border border-amber-400/25 bg-[var(--bg-surface)] p-4 text-center shadow-2xl sm:p-9">
+          <div className="mx-auto mb-2 inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/10 px-3 py-0.5 text-[11px] font-extrabold tracking-widest text-amber-300 uppercase">
+            Liga del Barrio • 10 Clubes Originales
+          </div>
           <h1 className="font-display text-5xl tracking-wider text-white sm:text-6xl">
-            TABLERO BÉISBOL <span className="text-amber-400">LMP</span>
+            BÉISBOL DE <span className="text-amber-400">BARRIO</span>
           </h1>
           <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-300">
-            Béisbol de mesa con 2 dados (2d6) y los 10 clubes de la Liga Mexicana del Pacífico.
+            Elige cómo saltar al diamante: estrategia caricaturesca con cartas y Jokers o duelo
+            interactivo estilo The Show.
           </p>
 
           {hasActiveGame && (
             <button
               type="button"
               onClick={onResumeActiveGame}
-              className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-emerald-300/60 bg-emerald-400 px-5 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-emerald-300 active:scale-[0.99]"
+              className="mt-5 flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl border border-emerald-300/60 bg-emerald-400 px-5 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-emerald-300 active:scale-[0.99]"
             >
-              <Play className="h-4 w-4 fill-current" /> Continuar Partido Pausado
+              <Play className="h-4 w-4 fill-current" />
+              Continuar Partido Pausado (
+              {activeGameStyle === 'show' ? 'Modo The Show' : 'Modo Cartas'})
             </button>
           )}
 
-          {/* 4 Accesos Principales */}
-          <div className="mt-6 flex flex-col gap-3">
+          {/* Dos Entradas Principales Separadas */}
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedStyle('cards');
+                setView('cards-hub');
+              }}
+              className="group flex cursor-pointer flex-col justify-between rounded-2xl border-2 border-amber-300/70 bg-gradient-to-br from-amber-400 to-orange-400 p-5 text-left text-slate-950 shadow-xl transition hover:-translate-y-0.5 hover:from-amber-300 hover:to-orange-300 active:scale-[0.99]"
+            >
+              <div>
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-slate-950/15">
+                    <Layers className="h-6 w-6" />
+                  </span>
+                  <span className="rounded-full bg-slate-950 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-amber-300 uppercase">
+                    Tablero
+                  </span>
+                </div>
+                <div className="font-display text-3xl leading-none tracking-wider">Modo Cartas</div>
+                <p className="mt-1.5 text-xs font-bold text-slate-900">
+                  Mazo de 56 jugadas, 8 Jokers chuscos y mano de 3 cartas tácticas.
+                </p>
+              </div>
+              <div className="mt-4 flex items-center gap-1.5 text-xs font-black uppercase">
+                Entrar al Tablero <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedStyle('show');
+                setView('show-hub');
+              }}
+              className="group flex cursor-pointer flex-col justify-between rounded-2xl border-2 border-sky-400/50 bg-gradient-to-br from-sky-950/90 to-slate-900 p-5 text-left text-white shadow-xl transition hover:-translate-y-0.5 hover:border-sky-300 active:scale-[0.99]"
+            >
+              <div>
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-sky-400/20 text-sky-300">
+                    <Flame className="h-6 w-6" />
+                  </span>
+                  <span className="rounded-full bg-sky-400/20 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-sky-200 uppercase">
+                    Acción 2.5D
+                  </span>
+                </div>
+                <div className="font-display text-3xl leading-none tracking-wider text-sky-200">
+                  Modo The Show
+                </div>
+                <p className="mt-1.5 text-xs text-slate-300">
+                  PCI, timing al bat, medidor de pitcheo y fildeo en vivo con ratón o mando.
+                </p>
+              </div>
+              <div className="mt-4 flex items-center gap-1.5 text-xs font-black text-sky-300 uppercase">
+                Saltar al Campo <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
+              </div>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmClear(false);
+              setView('options');
+            }}
+            className="group mt-3 flex w-full cursor-pointer items-center justify-between rounded-2xl border border-slate-700 bg-[var(--bg-base)]/80 px-5 py-3.5 text-left text-white transition hover:border-slate-500 hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-3.5">
+              <Settings className="h-5 w-5 text-sky-300" />
+              <div>
+                <div className="font-display text-xl leading-none tracking-wider">Opciones</div>
+                <div className="mt-0.5 text-xs text-slate-300">
+                  Órgano de estadio, afición, vendedores, ritmo IA y datos guardados
+                </div>
+              </div>
+            </div>
+            <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-1" />
+          </button>
+
+          <div className="mt-5 flex justify-center">
+            <span className="font-mono-stats rounded-full border border-slate-700/80 bg-[var(--bg-base)]/80 px-3 py-1 text-[11px] font-semibold text-slate-400">
+              {getAppVersionLabel()}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* -------------------- SUB-HUB: MODO CARTAS / MODO THE SHOW -------------------- */
+  if (view === 'cards-hub' || view === 'show-hub') {
+    const isCards = view === 'cards-hub';
+    return (
+      <div className="mx-auto flex min-h-[calc(100dvh-52px)] max-w-xl flex-col justify-center px-3 py-4 sm:px-4 sm:py-8">
+        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={() => setView('arcade')}
+              className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-base)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" /> Portada
+            </button>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                isCards ? 'bg-amber-400/20 text-amber-300' : 'bg-sky-400/20 text-sky-300'
+              }`}
+            >
+              {isCards ? 'Modo Cartas' : 'Modo The Show'}
+            </span>
+          </div>
+
+          <h2 className="font-display text-4xl text-white">
+            {isCards ? 'Modo Cartas del Barrio' : 'Modo MLB The Show'}
+          </h2>
+          <p className="mt-1 text-xs text-slate-300">
+            {isCards
+              ? 'Voltea jugadas del mazo de 56 cartas, lanza tácticas antes del turno y ríete con los 8 Jokers.'
+              : 'Controla pitcheo, zona de strike, timing de swing y fildeo en vivo en el estadio.'}
+          </p>
+
+          <div className="mt-5 flex flex-col gap-3">
             <button
               type="button"
               onClick={() => setView('exhibition-step1')}
@@ -147,7 +278,7 @@ export function MainMenu({
                 <div>
                   <div className="font-display text-2xl leading-none tracking-wider">Exhibición</div>
                   <div className="mt-0.5 text-xs font-bold text-slate-900">
-                    Partido rápido 1P vs IA o 2 Jugadores
+                    Partido rápido 1P vs IA o 2 Jugadores Local
                   </div>
                 </div>
               </div>
@@ -163,62 +294,38 @@ export function MainMenu({
                 <Trophy className="h-6 w-6 text-emerald-400" />
                 <div>
                   <div className="font-display text-2xl leading-none tracking-wider">
-                    Temporada LMP
+                    Temporada Liga del Barrio
                   </div>
                   <div className="mt-0.5 text-xs text-slate-300">
                     {existingSeason && existingUserTeam && existingUserStanding
                       ? `En curso: ${existingUserTeam.shortName} (${existingUserStanding.w}G-${existingUserStanding.l}P)`
-                      : 'Liga de 10 equipos, estadísticas y Playoffs'}
+                      : 'Liga de 10 equipos, líderes y Playoffs'}
                   </div>
                 </div>
               </div>
               <ArrowRight className="h-5 w-5 text-emerald-400 transition group-hover:translate-x-1" />
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmClear(false);
-                setView('options');
-              }}
-              className="group flex w-full cursor-pointer items-center justify-between rounded-2xl border border-slate-700 bg-[var(--bg-base)]/80 px-5 py-3.5 text-left text-white transition hover:border-slate-500 hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
-            >
-              <div className="flex items-center gap-3.5">
-                <Settings className="h-5 w-5 text-sky-300" />
-                <div>
-                  <div className="font-display text-xl leading-none tracking-wider">Opciones</div>
-                  <div className="mt-0.5 text-xs text-slate-300">
-                    Música de órgano, afición, vendedores y velocidad IA
+            {isCards && (
+              <button
+                type="button"
+                onClick={() => setView('rules')}
+                className="group flex w-full cursor-pointer items-center justify-between rounded-2xl border border-slate-700 bg-[var(--bg-base)]/80 px-5 py-3.5 text-left text-white transition hover:border-amber-400/50 hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
+              >
+                <div className="flex items-center gap-3.5">
+                  <BookOpen className="h-5 w-5 text-amber-300" />
+                  <div>
+                    <div className="font-display text-xl leading-none tracking-wider">
+                      Reglas y Catálogo de Cartas
+                    </div>
+                    <div className="mt-0.5 text-xs text-slate-300">
+                      Mazo de 56 cartas, los 8 Jokers chuscos y las 8 cartas tácticas
+                    </div>
                   </div>
                 </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-1" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setView('rules')}
-              className="group flex w-full cursor-pointer items-center justify-between rounded-2xl border border-slate-700 bg-[var(--bg-base)]/80 px-5 py-3.5 text-left text-white transition hover:border-amber-400/50 hover:bg-[var(--bg-elevated)] active:scale-[0.99]"
-            >
-              <div className="flex items-center gap-3.5">
-                <BookOpen className="h-5 w-5 text-amber-300" />
-                <div>
-                  <div className="font-display text-xl leading-none tracking-wider">
-                    Reglas y Tabla 21
-                  </div>
-                  <div className="mt-0.5 text-xs text-slate-300">
-                    Combinaciones 2d6, Doble Play, Fly de Sacrificio y Walk-Off
-                  </div>
-                </div>
-              </div>
-              <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-1" />
-            </button>
-          </div>
-
-          <div className="mt-5 flex justify-center">
-            <span className="font-mono-stats rounded-full border border-slate-700/80 bg-[var(--bg-base)]/80 px-3 py-1 text-[11px] font-semibold text-slate-400">
-              {getAppVersionLabel()}
-            </span>
+                <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-1" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -233,12 +340,14 @@ export function MainMenu({
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
-              onClick={() => setView('arcade')}
+              onClick={() => setView(backHubView)}
               className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-base)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> Inicio
+              <ArrowLeft className="h-3.5 w-3.5" /> Atrás
             </button>
-            <span className="text-xs font-bold text-amber-300">Exhibición • Paso 1 de 2</span>
+            <span className="text-xs font-bold text-amber-300">
+              {selectedStyle === 'cards' ? 'Cartas' : 'The Show'} • Paso 1 de 2
+            </span>
           </div>
 
           <h2 className="font-display text-3xl text-white">Modalidad del Partido</h2>
@@ -259,7 +368,7 @@ export function MainMenu({
               <Swords className="mb-2 h-5 w-5 text-amber-300" />
               <div className="text-sm font-bold text-white">1 Jugador vs IA</div>
               <div className="mt-0.5 text-xs text-slate-300">
-                Enfréntate a la máquina en el estadio
+                Enfréntate a la máquina en el diamante
               </div>
             </button>
 
@@ -278,42 +387,6 @@ export function MainMenu({
                 Turnos alternados en el mismo dispositivo
               </div>
             </button>
-          </div>
-
-          <div className="mt-5">
-            <span className="text-xs font-bold tracking-wider text-slate-300 uppercase">
-              Estilo de Gameplay
-            </span>
-            <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                onClick={() => setExhStyle('show')}
-                className={`cursor-pointer rounded-xl border p-3 text-left transition ${
-                  exhStyle === 'show'
-                    ? 'border-amber-400 bg-amber-400/15 text-white ring-1 ring-amber-400'
-                    : 'border-slate-700 bg-[var(--bg-base)]/70 text-slate-300 hover:bg-[var(--bg-elevated)]'
-                }`}
-              >
-                <div className="text-xs font-extrabold text-amber-300">MLB The Show (Interactivo)</div>
-                <div className="mt-0.5 text-[11px] text-slate-300">
-                  PCI, Timing, Medidor de Pitcheo • Ratón, Teclado y Control
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setExhStyle('dice')}
-                className={`cursor-pointer rounded-xl border p-3 text-left transition ${
-                  exhStyle === 'dice'
-                    ? 'border-sky-400 bg-sky-400/15 text-white ring-1 ring-sky-400'
-                    : 'border-slate-700 bg-[var(--bg-base)]/70 text-slate-300 hover:bg-[var(--bg-elevated)]'
-                }`}
-              >
-                <div className="text-xs font-extrabold text-sky-300">Clásico 2d6 (Tablero)</div>
-                <div className="mt-0.5 text-[11px] text-slate-300">
-                  Tirada de 2 dados y tabla oficial de 21 jugadas
-                </div>
-              </button>
-            </div>
           </div>
 
           <div className="mt-5">
@@ -363,10 +436,11 @@ export function MainMenu({
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Atrás
             </button>
-            <span className="text-xs font-bold text-amber-300">Exhibición • Paso 2 de 2</span>
+            <span className="text-xs font-bold text-amber-300">
+              {selectedStyle === 'cards' ? 'Cartas' : 'The Show'} • Paso 2 de 2
+            </span>
           </div>
 
-          {/* Resumen duelo + abridores + bando si es 1P vs IA */}
           <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-700/80 bg-[var(--bg-base)]/90 p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center justify-center gap-4">
@@ -416,7 +490,6 @@ export function MainMenu({
               )}
             </div>
 
-            {/* Selección de abridor */}
             <div className="grid grid-cols-1 gap-2 border-t border-slate-800 pt-3 sm:grid-cols-2">
               <label className="flex flex-col items-stretch gap-1 text-xs text-slate-300 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
                 <span className="font-bold text-sky-300">Abridor {awayTeam.shortName}:</span>
@@ -450,9 +523,8 @@ export function MainMenu({
             </div>
           </div>
 
-          {/* Lista de 10 equipos con divisores limpios */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {LMP_TEAMS.map((team) => {
+            {LEAGUE_TEAMS.map((team) => {
               const isAway = team.id === awayTeamId;
               const isHome = team.id === homeTeamId;
               return (
@@ -513,7 +585,7 @@ export function MainMenu({
                 awayTeamId,
                 homeTeamId,
                 mode,
-                gameplayStyle: exhStyle,
+                gameplayStyle: selectedStyle,
                 userSide,
                 totalInnings: exhInnings,
                 pitcherIndices: { away: awayPitcherIdx, home: homePitcherIdx },
@@ -535,13 +607,13 @@ export function MainMenu({
         <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-6">
           <button
             type="button"
-            onClick={() => setView('arcade')}
+            onClick={() => setView(backHubView)}
             className="mb-4 flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-base)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Inicio
+            <ArrowLeft className="h-3.5 w-3.5" /> Atrás
           </button>
 
-          <h2 className="font-display text-3xl text-emerald-300">Temporada LMP</h2>
+          <h2 className="font-display text-3xl text-emerald-300">Temporada Liga del Barrio</h2>
           <div className="mt-4 rounded-2xl border border-emerald-400/40 bg-emerald-950/30 p-4">
             <div className="flex items-center justify-between text-xs font-bold text-emerald-300">
               <span>Temporada Guardada</span>
@@ -587,7 +659,7 @@ export function MainMenu({
     );
   }
 
-  /* -------------------- TEMPORADA PASO 1: ELEGIR FRANQUICIA -------------------- */
+  /* -------------------- TEMPORADA PASO 1: ELEGIR CLUB -------------------- */
   if (view === 'season-step1') {
     return (
       <div className="mx-auto max-w-4xl px-3 py-4 sm:px-4 sm:py-6">
@@ -595,7 +667,7 @@ export function MainMenu({
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
-              onClick={() => setView(existingSeason ? 'season-choice' : 'arcade')}
+              onClick={() => setView(existingSeason ? 'season-choice' : backHubView)}
               className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-base)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white"
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Atrás
@@ -603,13 +675,13 @@ export function MainMenu({
             <span className="text-xs font-bold text-emerald-300">Temporada • Paso 1 de 2</span>
           </div>
 
-          <h2 className="font-display text-3xl text-white">Elige tu Franquicia LMP</h2>
+          <h2 className="font-display text-3xl text-white">Elige tu Club del Barrio</h2>
           <p className="mt-1 text-xs text-slate-300">
             Acumula estadísticas de bateo y pitcheo durante toda la campaña rumbo a los Playoffs.
           </p>
 
           <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-            {LMP_TEAMS.map((team) => {
+            {LEAGUE_TEAMS.map((team) => {
               const selected = team.id === seasonTeamId;
               return (
                 <button
@@ -657,13 +729,15 @@ export function MainMenu({
             >
               <ArrowLeft className="h-3.5 w-3.5" /> Atrás
             </button>
-            <span className="text-xs font-bold text-emerald-300">Temporada • Paso 2 de 2</span>
+            <span className="text-xs font-bold text-emerald-300">
+              {selectedStyle === 'cards' ? 'Cartas' : 'The Show'} • Paso 2 de 2
+            </span>
           </div>
 
           <div className="flex items-center gap-3 rounded-2xl border border-slate-700 bg-[var(--bg-base)]/80 p-3">
             <TeamBadge team={seasonTeam} size="md" />
             <div>
-              <div className="text-[11px] font-bold text-emerald-300 uppercase">Tu Franquicia</div>
+              <div className="text-[11px] font-bold text-emerald-300 uppercase">Tu Club</div>
               <div className="text-sm font-bold text-white">{seasonTeam.name}</div>
             </div>
           </div>
@@ -706,38 +780,6 @@ export function MainMenu({
 
           <div className="mt-5">
             <span className="text-xs font-bold tracking-wider text-slate-300 uppercase">
-              Estilo de Gameplay
-            </span>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setSeasonStyle('show')}
-                className={`cursor-pointer rounded-xl border p-2.5 text-left transition ${
-                  seasonStyle === 'show'
-                    ? 'border-amber-400 bg-amber-400/15 text-white'
-                    : 'border-slate-700 bg-[var(--bg-base)]/70 text-slate-300'
-                }`}
-              >
-                <div className="text-xs font-extrabold text-amber-300">MLB The Show</div>
-                <div className="text-[11px] text-slate-300">Interactivo pitcheo/bateo</div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setSeasonStyle('dice')}
-                className={`cursor-pointer rounded-xl border p-2.5 text-left transition ${
-                  seasonStyle === 'dice'
-                    ? 'border-sky-400 bg-sky-400/15 text-white'
-                    : 'border-slate-700 bg-[var(--bg-base)]/70 text-slate-300'
-                }`}
-              >
-                <div className="text-xs font-extrabold text-sky-300">Clásico 2d6</div>
-                <div className="text-[11px] text-slate-300">Dados y tabla de 21</div>
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-5">
-            <span className="text-xs font-bold tracking-wider text-slate-300 uppercase">
               Entradas por Juego
             </span>
             <div className="mt-2 grid grid-cols-3 gap-2">
@@ -771,19 +813,19 @@ export function MainMenu({
                 userTeamId: seasonTeamId,
                 scheduleLength,
                 totalInnings: seasonInnings,
-                gameplayStyle: seasonStyle,
+                gameplayStyle: selectedStyle,
               })
             }
             className="mt-6 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-emerald-400 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-emerald-300"
           >
-            <Trophy className="h-4 w-4" /> Iniciar Temporada LMP
+            <Trophy className="h-4 w-4" /> Iniciar Temporada ({selectedStyle === 'cards' ? 'Cartas' : 'The Show'})
           </button>
         </div>
       </div>
     );
   }
 
-  /* -------------------- VISTA OPCIONES (SIN TARJETAS ANIDADAS) -------------------- */
+  /* -------------------- VISTA OPCIONES -------------------- */
   if (view === 'options') {
     return (
       <div className="mx-auto flex min-h-[calc(100dvh-52px)] max-w-2xl flex-col justify-center px-3 py-4 sm:px-4 sm:py-8">
@@ -794,7 +836,7 @@ export function MainMenu({
               onClick={() => setView('arcade')}
               className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-base)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white"
             >
-              <ArrowLeft className="h-3.5 w-3.5" /> Inicio
+              <ArrowLeft className="h-3.5 w-3.5" /> Portada
             </button>
             <span className="flex items-center gap-1.5 text-xs font-bold text-sky-300">
               <SlidersHorizontal className="h-3.5 w-3.5" /> Configuración
@@ -804,14 +846,13 @@ export function MainMenu({
           <h2 className="font-display text-3xl text-white">Opciones del Juego</h2>
 
           <div className="mt-4 divide-y divide-slate-800/80 rounded-2xl border border-slate-800 bg-[var(--bg-base)]/75">
-            {/* Música de Órgano */}
             <div className="flex items-center justify-between gap-3 px-4 py-3.5">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <Music className="h-5 w-5 shrink-0 text-emerald-300" />
                 <div className="min-w-0">
-                  <div className="text-sm font-bold text-white">Música de Órgano LMP</div>
+                  <div className="text-sm font-bold text-white">Música de Órgano de Estadio</div>
                   <div className="text-xs text-slate-300">
-                    Melodías clásicas de estadio entre turnos y entradas
+                    Melodías clásicas entre turnos y cambios de entrada
                   </div>
                 </div>
               </div>
@@ -828,7 +869,6 @@ export function MainMenu({
               </button>
             </div>
 
-            {/* Efectos y Afición */}
             <div className="flex items-center justify-between gap-3 px-4 py-3.5">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 {soundEnabled ? (
@@ -837,9 +877,9 @@ export function MainMenu({
                   <VolumeX className="h-5 w-5 shrink-0 text-slate-400" />
                 )}
                 <div className="min-w-0">
-                  <div className="text-sm font-bold text-white">Efectos de Estadio y Afición</div>
+                  <div className="text-sm font-bold text-white">Efectos y Afición</div>
                   <div className="text-xs text-slate-300">
-                    Sonido de dados, batazos, ponches y rugido de las gradas
+                    Sonido de cartas, Jokers, batazos, ponches y rugido de gradas
                   </div>
                 </div>
               </div>
@@ -856,7 +896,6 @@ export function MainMenu({
               </button>
             </div>
 
-            {/* Pregones de Vendedores */}
             <div className="flex items-center justify-between gap-3 px-4 py-3.5">
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <Megaphone className="h-5 w-5 shrink-0 text-sky-300" />
@@ -880,12 +919,11 @@ export function MainMenu({
               </button>
             </div>
 
-            {/* Velocidad de IA */}
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-bold text-white">Ritmo de Turnos de la IA</div>
+                <div className="text-sm font-bold text-white">Ritmo de Auto-IA</div>
                 <div className="text-xs text-slate-300">
-                  Velocidad al tirar dados cuando batea la computadora
+                  Velocidad cuando activas el avance automático de la máquina
                 </div>
               </div>
               <div className="flex shrink-0 gap-1 rounded-xl border border-slate-700 bg-[var(--bg-surface)] p-0.5">
@@ -910,29 +948,27 @@ export function MainMenu({
               </div>
             </div>
 
-            {/* Tabla 21 de referencia rápida */}
             <div className="px-4 py-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2 text-sm font-bold text-white">
-                  <Table2 className="h-4 w-4 shrink-0 text-amber-300" />
-                  <span className="truncate">Tabla Oficial (21 Combinaciones)</span>
+                  <Layers className="h-4 w-4 shrink-0 text-amber-300" />
+                  <span className="truncate">Catálogo de Cartas, Jokers y Tácticas</span>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowDiceRef((v) => !v)}
+                  onClick={() => setShowDeckRef((v) => !v)}
                   className="shrink-0 cursor-pointer rounded-lg border border-slate-700 bg-[var(--bg-surface)] px-3 py-1 text-xs font-bold text-amber-200 hover:bg-slate-800"
                 >
-                  {showDiceRef ? 'Ocultar' : 'Ver Tabla'}
+                  {showDeckRef ? 'Ocultar' : 'Ver Mazo'}
                 </button>
               </div>
-              {showDiceRef && (
+              {showDeckRef && (
                 <div className="mt-3">
-                  <DiceTablePanel activeKey={null} bare />
+                  <CardDeckGuidePanel bare />
                 </div>
               )}
             </div>
 
-            {/* Borrar datos guardados */}
             <div className="flex flex-wrap items-center justify-between gap-3 bg-rose-950/20 px-4 py-3.5">
               <div className="min-w-0 flex-1">
                 <div className="text-sm font-bold text-rose-200">Datos Locales Guardados</div>
@@ -976,54 +1012,49 @@ export function MainMenu({
     );
   }
 
-  /* -------------------- VISTA REGLAS Y TABLA 21 -------------------- */
+  /* -------------------- VISTA REGLAS Y CATÁLOGO DE CARTAS -------------------- */
   return (
     <div className="mx-auto max-w-3xl px-3 py-4 sm:px-4 sm:py-6">
       <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-6">
         <div className="mb-4 flex items-center justify-between">
           <button
             type="button"
-            onClick={() => setView('arcade')}
+            onClick={() => setView('cards-hub')}
             className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-base)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:text-white"
           >
-            <ArrowLeft className="h-3.5 w-3.5" /> Inicio
+            <ArrowLeft className="h-3.5 w-3.5" /> Modo Cartas
           </button>
-          <span className="text-xs font-bold text-amber-300">Reglamento Oficial 2d6</span>
+          <span className="text-xs font-bold text-amber-300">Reglamento Oficial de Cartas</span>
         </div>
 
-        <h2 className="font-display text-3xl text-white">Reglas del Tablero y Tabla 21</h2>
+        <h2 className="font-display text-3xl text-white">Reglas del Tablero y Mazo 56</h2>
         <p className="mt-1 max-w-[65ch] text-xs leading-relaxed text-slate-300">
-          Cada turno al bat se resuelve lanzando dos dados de seis caras (2d6) sin importar el orden
-          (por ejemplo, 2-5 equivale a 5-2) contra las 21 combinaciones clásicas.
+          Cada turno al bat se resuelve sacando 1 carta del mazo compartido de 56 cartas (con
+          rebaraje automático al agotarse). Antes de voltear, ambos managers pueden armar cartas
+          tácticas de su mano de 3.
         </p>
 
         <div className="mt-4">
-          <DiceTablePanel activeKey={null} bare />
+          <CardDeckGuidePanel bare />
         </div>
 
         <div className="mt-5 divide-y divide-slate-800/80 rounded-2xl border border-slate-800 bg-[var(--bg-base)]/80 text-xs leading-relaxed text-slate-300">
           <div className="px-4 py-3">
-            <strong className="text-amber-300">Doble Play Condicional (2-2):</strong> Con corredor en
-            1ª base y menos de 2 outs, elimina al corredor de 1ª y al bateador (2 outs; si había 0
-            outs anota 3ª sin RBI y 2ª pasa a 3ª). Sin corredor en 1ª o con 2 outs, cuenta como
-            Ground Out (1 out).
+            <strong className="text-amber-300">Mano de 3 Cartas Tácticas:</strong> Comienzas con 3
+            cartas (Ataque/Defensa) y recargas +1 al inicio de cada media entrada (máximo 3). Se
+            juegan antes de voltear la carta del mazo.
           </div>
           <div className="px-4 py-3">
-            <strong className="text-amber-300">Fly de Sacrificio Condicional (5-6):</strong> Con
-            corredor en 3ª base y menos de 2 outs, anota la carrera con 1 RBI sin sumar turno oficial
-            (AB). En otro caso cuenta como Fly Out normal.
-          </div>
-          <div className="px-4 py-3">
-            <strong className="text-amber-300">Base por Bolas y Hits:</strong> En Base por Bolas
-            (1-4, 3-3, 4-4) solo avanzan corredores forzados. En Sencillo avanzan 1 base, en Doble 2
-            bases, en Triple todos anotan y el bateador queda en 3ª, y en Home Run (1-1, 6-6) limpia
-            las bases.
+            <strong className="text-amber-300">Ratings Situacionales y Fatiga:</strong> La
+            velocidad define el éxito en Robo de Base y Toques sorpresa; el poder ≥80 potencia
+            Swing Clutch; y si la energía del lanzador baja de 30%, 30% de outs fáciles pueden caer
+            de sencillo.
           </div>
           <div className="px-4 py-3">
             <strong className="text-amber-300">Walk-Off, X y Extra Innings:</strong> Si el local ya
-            gana tras la parte alta de la última entrada, concluye con <code className="font-mono-stats text-amber-200">X</code>. Si el local toma ventaja en
-            la baja final gana por Walk-Off; si hay empate, continúan entradas extras hasta definir
-            ganador.
+            gana tras la parte alta de la última entrada, concluye con{' '}
+            <code className="font-mono-stats text-amber-200">X</code>. Si toma ventaja en la baja
+            final gana por Walk-Off; si hay empate continúan entradas extras.
           </div>
         </div>
       </div>

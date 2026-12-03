@@ -1,6 +1,6 @@
 import { Crosshair, Flame, Gamepad2, Shield, Sparkles, Trophy, Zap } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getTeamById } from '../data/lmpTeams';
+import { getTeamById } from '../data/leagueTeams';
 import {
   applyPitchBall,
   applyPitchInPlay,

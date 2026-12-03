@@ -415,6 +415,10 @@ export function evaluateSwing(
     PO: 'Pop Out',
     DP: '¡Doble Play!',
     SF: 'Fly de Sacrificio',
+    ERR: 'Error Defensivo',
+    HBP: 'Pelotazo',
+    WP: 'Wild Pitch',
+    BUNT: 'Toque de Sacrificio',
   };
 
   return {

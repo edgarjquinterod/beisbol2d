@@ -1,11 +1,10 @@
-import { lookupDiceOutcome } from '../data/diceTable';
-import { getTeamById } from '../data/lmpTeams';
+import { createInitialCardState } from '../data/cardDeck';
+import { getTeamById } from '../data/leagueTeams';
 import type {
   BallLanding,
   BasesState,
   Batter,
   BatterStats,
-  DiceOutcomeEntry,
   GameMode,
   GameplayStyle,
   GameState,
@@ -15,6 +14,7 @@ import type {
   PitcherStats,
   PitchFeedback,
   PlayLogEntry,
+  PlayOutcomeSummary,
   RunnerOnBase,
   Team,
 } from '../types/baseball';
@@ -48,6 +48,10 @@ const EFFECTIVE_OUTCOME_LABELS: Record<OutcomeCode, string> = {
   PO: 'POP OUT',
   DP: 'DOBLE PLAY',
   SF: 'FLY DE SACRIFICIO',
+  ERR: 'ERROR DEFENSIVO',
+  HBP: 'PELOTAZO',
+  WP: 'WILD PITCH',
+  BUNT: 'TOQUE DE SACRIFICIO',
 };
 
 const OUTCOME_CATEGORIES: Record<OutcomeCode, OutcomeCategory> = {
@@ -62,18 +66,22 @@ const OUTCOME_CATEGORIES: Record<OutcomeCode, OutcomeCategory> = {
   PO: 'out',
   DP: 'out',
   SF: 'out',
+  ERR: 'event',
+  HBP: 'event',
+  WP: 'event',
+  BUNT: 'out',
 };
 
-export function makeSyntheticOutcome(code: OutcomeCode): DiceOutcomeEntry {
+export function makeSyntheticOutcome(
+  code: OutcomeCode,
+  overrideCategory?: OutcomeCategory,
+): PlayOutcomeSummary {
   return {
-    key: `show-${code}`,
-    d1: 0,
-    d2: 0,
+    key: `play-${code}`,
     code,
     label: EFFECTIVE_OUTCOME_LABELS[code],
     shortLabel: code,
-    category: OUTCOME_CATEGORIES[code],
-    column: 0,
+    category: overrideCategory ?? OUTCOME_CATEGORIES[code],
   };
 }
 
@@ -140,12 +148,14 @@ export function createGame(
   const awayPitcher = awayTeam.pitchers[awayPitcherIdx % awayTeam.pitchers.length];
   const homePitcher = homeTeam.pitchers[homePitcherIdx % homeTeam.pitchers.length];
 
+  const style: GameplayStyle = config.gameplayStyle ?? 'cards';
+
   return {
     id: config.gameId ?? `game-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     seasonGameId: config.seasonGameId ?? null,
     playSeq: 0,
     mode: config.mode,
-    gameplayStyle: config.gameplayStyle ?? 'dice',
+    gameplayStyle: style,
     userSide: config.userSide ?? 'away',
     totalInnings: config.totalInnings,
     inning: 1,
@@ -157,6 +167,7 @@ export function createGame(
     pitcherStamina: { away: 100, home: 100 },
     lastPitchFeedback: null,
     lastBallLanding: null,
+    cardState: style === 'cards' ? createInitialCardState() : undefined,
     bases: emptyBases(),
     away: {
       teamId: awayTeam.id,
@@ -426,17 +437,42 @@ function buildDescription(
       return `¡DOBLE PLAY! Rola de ${batterName} para dos outs.${runText}${walkOffText}`;
     case 'SF':
       return `Fly de sacrificio de ${batterName}. ¡Pisa y corre desde tercera!${runText}${walkOffText}`;
+    case 'ERR':
+      return `¡ERROR DEL CUADRO! ${batterName} llega a primera por pifia defensiva.${runText}${walkOffText}`;
+    case 'HBP':
+      return `¡Pelotazo! ${batterName} recibe el golpe y camina a primera.${runText}${walkOffText}`;
+    case 'WP':
+      return `¡Wild Pitch! Se escapa la pelota y avanzan los corredores.${runText}${walkOffText}`;
+    case 'BUNT':
+      return fallbackFromCode === 'BUNT'
+        ? `Toque fallido de ${batterName}, out en primera (Out ${outsAfter}).`
+        : `Toque de sacrificio de ${batterName}, avanzan los corredores (Out ${outsAfter}).${runText}${walkOffText}`;
   }
 }
 
-interface ApplyOutcomeMeta {
-  d1: number;
-  d2: number;
-  outcome: DiceOutcomeEntry;
+export interface ApplyOutcomeMeta {
+  outcome: PlayOutcomeSummary;
+  cardTag?: string;
+  cardTitle?: string;
+  cardEmoji?: string;
+  isJoker?: boolean;
+  tacticalNote?: string;
   pitchFeedback?: PitchFeedback | null;
   ballLanding?: BallLanding | null;
   pitchThrown?: boolean;
+  advanceBatter?: boolean;
+  extraFieldingErrors?: number;
+  customStaminaDrain?: number;
+  customDescription?: string;
   customStatsSuffix?: string;
+}
+
+export function applyOutcomeCode(
+  state: GameState,
+  code: OutcomeCode,
+  meta: ApplyOutcomeMeta,
+): { nextState: GameState; playEvent: PlayLogEntry } {
+  return applyOutcomeToState(state, code, meta);
 }
 
 function applyOutcomeToState(
@@ -643,6 +679,82 @@ function applyOutcomeToState(
       outsAdded = 1;
       break;
     }
+    case 'ERR': {
+      bStat.ab += 1;
+      fieldingSlice.errors += 1;
+      if (prevBases.third) scorers.push(prevBases.third);
+      nextBases = {
+        first: runnerBatter,
+        second: prevBases.first ? { ...prevBases.first } : null,
+        third: prevBases.second ? { ...prevBases.second } : null,
+      };
+      rbi = 0;
+      break;
+    }
+    case 'HBP': {
+      if (!prevBases.first) {
+        nextBases = {
+          first: runnerBatter,
+          second: prevBases.second ? { ...prevBases.second } : null,
+          third: prevBases.third ? { ...prevBases.third } : null,
+        };
+      } else if (!prevBases.second) {
+        nextBases = {
+          first: runnerBatter,
+          second: { ...prevBases.first },
+          third: prevBases.third ? { ...prevBases.third } : null,
+        };
+      } else if (!prevBases.third) {
+        nextBases = {
+          first: runnerBatter,
+          second: { ...prevBases.first },
+          third: { ...prevBases.second },
+        };
+      } else {
+        scorers.push(prevBases.third);
+        nextBases = {
+          first: runnerBatter,
+          second: { ...prevBases.first },
+          third: { ...prevBases.second },
+        };
+        rbi = 1;
+      }
+      break;
+    }
+    case 'WP': {
+      if (prevBases.third) scorers.push(prevBases.third);
+      nextBases = {
+        first: null,
+        second: prevBases.first ? { ...prevBases.first } : null,
+        third: prevBases.second ? { ...prevBases.second } : null,
+      };
+      rbi = 0;
+      break;
+    }
+    case 'BUNT': {
+      const hasRunner = Boolean(prevBases.first || prevBases.second || prevBases.third);
+      if (hasRunner && state.outs < 2) {
+        effectiveCode = 'BUNT';
+        bStat.sf += 1;
+        outsAdded = 1;
+        if (prevBases.third) scorers.push(prevBases.third);
+        nextBases = {
+          first: null,
+          second: prevBases.first ? { ...prevBases.first } : null,
+          third: prevBases.second ? { ...prevBases.second } : null,
+        };
+        rbi = scorers.length;
+      } else {
+        effectiveCode = 'GO';
+        bStat.ab += 1;
+        outsAdded = 1;
+      }
+      break;
+    }
+  }
+
+  if (meta.extraFieldingErrors && meta.extraFieldingErrors > 0) {
+    fieldingSlice.errors += meta.extraFieldingErrors;
   }
 
   const runsScored = scorers.length;
@@ -666,8 +778,12 @@ function applyOutcomeToState(
   }
   battingSlice.inningScores[inningIdx] += runsScored;
 
-  // Avanzar turno al bat
-  battingSlice.batterIndex = (battingSlice.batterIndex + 1) % battingTeam.lineup.length;
+  // Avanzar turno al bat (salvo eventos como Wild Pitch o Perrito en el Campo)
+  const shouldAdvanceBatter =
+    meta.advanceBatter !== undefined ? meta.advanceBatter : code !== 'WP';
+  if (shouldAdvanceBatter) {
+    battingSlice.batterIndex = (battingSlice.batterIndex + 1) % battingTeam.lineup.length;
+  }
 
   const newOuts = state.outs + outsAdded;
 
@@ -725,15 +841,17 @@ function applyOutcomeToState(
     if (pitcherStats[losePitcherId]) pitcherStats[losePitcherId].l += 1;
   }
 
-  const description = buildDescription(
-    batter.name,
-    effectiveCode,
-    runsScored,
-    Math.min(newOuts, 3),
-    isWalkOff,
-    code !== effectiveCode ? code : undefined,
-    meta.customStatsSuffix,
-  );
+  const description =
+    meta.customDescription ??
+    buildDescription(
+      batter.name,
+      effectiveCode,
+      runsScored,
+      Math.min(newOuts, 3),
+      isWalkOff,
+      code !== effectiveCode ? code : undefined,
+      meta.customStatsSuffix,
+    );
 
   const nextSeq = (state.playSeq ?? state.playLog.length) + 1;
 
@@ -747,10 +865,13 @@ function applyOutcomeToState(
     batterNumber: batter.number,
     pitcherId: pitcher.id,
     pitcherName: pitcher.name,
-    d1: meta.d1,
-    d2: meta.d2,
     outcome: meta.outcome,
     effectiveCode,
+    cardTag: meta.cardTag,
+    cardTitle: meta.cardTitle,
+    cardEmoji: meta.cardEmoji,
+    isJoker: meta.isJoker,
+    tacticalNote: meta.tacticalNote,
     runsScored,
     rbi,
     outsAfter: Math.min(newOuts, 3),
@@ -760,10 +881,11 @@ function applyOutcomeToState(
     scorers,
   };
 
-  const staminaDrain = (pitcher.ratings?.stamina ?? 80) >= 85 ? 1.15 : 1.45;
+  const staminaDrain =
+    meta.customStaminaDrain ?? ((pitcher.ratings?.stamina ?? 80) >= 85 ? 1.15 : 1.45);
   const nextPitchCount = { ...(state.pitchCount ?? { away: 0, home: 0 }) };
   const nextStamina = { ...(state.pitcherStamina ?? { away: 100, home: 100 }) };
-  if (meta.pitchThrown) {
+  if (meta.pitchThrown || meta.customStaminaDrain !== undefined) {
     nextPitchCount[fieldingSide] += 1;
     nextStamina[fieldingSide] = Math.max(15, Number((nextStamina[fieldingSide] - staminaDrain).toFixed(1)));
   }
@@ -795,26 +917,6 @@ function applyOutcomeToState(
   return { nextState, playEvent };
 }
 
-export function applyDiceRoll(
-  state: GameState,
-  d1: number,
-  d2: number,
-): { nextState: GameState; playEvent: PlayLogEntry } {
-  if (state.isFinished) {
-    throw new Error('El partido ya terminó.');
-  }
-  if (!Number.isInteger(d1) || !Number.isInteger(d2) || d1 < 1 || d1 > 6 || d2 < 1 || d2 > 6) {
-    throw new Error(`Valores de dado inválidos: ${d1}, ${d2}`);
-  }
-  const outcome = lookupDiceOutcome(d1, d2);
-  return applyOutcomeToState(state, outcome.code, {
-    d1,
-    d2,
-    outcome,
-    pitchThrown: false,
-  });
-}
-
 function consumePitchOnState(state: GameState, feedback: PitchFeedback): GameState {
   const fieldingSide: 'away' | 'home' = state.half === 'top' ? 'home' : 'away';
   const pitcher = getCurrentPitcher(state);
@@ -844,9 +946,8 @@ export function applyPitchBall(
   }
   if (state.balls + 1 >= 4) {
     const res = applyOutcomeToState(state, 'BB', {
-      d1: 0,
-      d2: 0,
       outcome: makeSyntheticOutcome('BB'),
+      cardTag: 'BB',
       pitchFeedback: feedback,
       ballLanding: null,
       pitchThrown: true,
@@ -880,9 +981,8 @@ export function applyPitchStrike(
   }
   if (state.strikes + 1 >= 3) {
     const res = applyOutcomeToState(state, 'SO', {
-      d1: 0,
-      d2: 0,
       outcome: makeSyntheticOutcome('SO'),
+      cardTag: 'SO',
       pitchFeedback: feedback,
       ballLanding: null,
       pitchThrown: true,
@@ -909,9 +1009,8 @@ export function applyPitchInPlay(
   if (feedback.exitVelo) parts.push(`${feedback.exitVelo} MPH`);
   if (code === 'HR' && feedback.distanceFt) parts.push(`${feedback.distanceFt} ft`);
   return applyOutcomeToState(state, code, {
-    d1: 0,
-    d2: 0,
     outcome: makeSyntheticOutcome(code),
+    cardTag: code,
     pitchFeedback: feedback,
     ballLanding: landing,
     pitchThrown: true,
@@ -1058,47 +1157,50 @@ export function applyStolenBaseAttempt(
   };
 }
 
-export function rollDie(): number {
-  return Math.floor(Math.random() * 6) + 1;
-}
+export function getStealTargetInfo(state: GameState): {
+  canSteal: boolean;
+  stealingFrom: 'first' | 'second' | null;
+  targetBaseLabel: string;
+  probability: number;
+  runnerName: string | null;
+} {
+  const battingSide: 'away' | 'home' = state.half === 'top' ? 'away' : 'home';
+  const fieldingSide: 'away' | 'home' = state.half === 'top' ? 'home' : 'away';
+  const battingTeam = getTeamById(state[battingSide].teamId);
+  const fieldingTeam = getTeamById(state[fieldingSide].teamId);
 
-export function simulateHalfInning(state: GameState): GameState {
-  if (state.isFinished) return state;
-  const startInning = state.inning;
-  const startHalf = state.half;
-  let current = state;
+  const stealingFrom: 'first' | 'second' | null =
+    state.bases.first && !state.bases.second
+      ? 'first'
+      : state.bases.second && !state.bases.third
+        ? 'second'
+        : null;
 
-  while (!current.isFinished && current.inning === startInning && current.half === startHalf) {
-    current = applyDiceRoll(current, rollDie(), rollDie()).nextState;
+  if (!stealingFrom) {
+    return {
+      canSteal: false,
+      stealingFrom: null,
+      targetBaseLabel: '',
+      probability: 0,
+      runnerName: null,
+    };
   }
-  return current;
-}
 
-export function simulateFullGame(
-  awayTeam: Team,
-  homeTeam: Team,
-  totalInnings: 3 | 5 | 9,
-  pitcherIndices?: { away: number; home: number },
-  gameId?: string,
-): GameState {
-  let state = createGame(awayTeam, homeTeam, {
-    totalInnings,
-    mode: 'ai',
-    gameplayStyle: 'dice',
-    userSide: 'away',
-    pitcherIndices,
-    gameId,
-  });
+  const runner = state.bases[stealingFrom]!;
+  const batterObj = battingTeam.lineup.find((b) => b.id === runner.playerId);
+  const speed = batterObj?.ratings?.speed ?? 72;
+  const catcher = fieldingTeam.lineup.find((b) => b.position === 'C');
+  const catcherDefense = catcher?.ratings?.power ?? 72;
+  const baseChance = stealingFrom === 'first' ? 0.68 : 0.54;
+  const probability = Math.max(0.28, Math.min(0.9, baseChance + (speed - catcherDefense) * 0.006));
 
-  let guard = 0;
-  while (!state.isFinished && guard < 1500) {
-    state = applyDiceRoll(state, rollDie(), rollDie()).nextState;
-    guard += 1;
-  }
-  while (!state.isFinished) {
-    state = applyDiceRoll(state, 1, 1).nextState;
-  }
-  return state;
+  return {
+    canSteal: true,
+    stealingFrom,
+    targetBaseLabel: stealingFrom === 'first' ? '2ª' : '3ª',
+    probability,
+    runnerName: runner.playerName,
+  };
 }
 
 export function formatBattingAvg(ab: number, h: number): string {

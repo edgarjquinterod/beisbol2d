@@ -69,26 +69,61 @@
   padding-top: env(safe-area-inset-top);
 }
 
-@keyframes dice-tumble {
+@keyframes card-flip-pop {
   0% {
-    transform: translateY(0) rotate(0deg) scale(1);
+    transform: perspective(600px) rotateY(88deg) scale(0.88);
+    opacity: 0.35;
   }
-  25% {
-    transform: translateY(-12px) rotate(-16deg) scale(1.07);
-  }
-  50% {
-    transform: translateY(3px) rotate(12deg) scale(0.96);
-  }
-  75% {
-    transform: translateY(-6px) rotate(-6deg) scale(1.03);
+  55% {
+    transform: perspective(600px) rotateY(-8deg) scale(1.06);
+    opacity: 1;
   }
   100% {
-    transform: translateY(0) rotate(0deg) scale(1);
+    transform: perspective(600px) rotateY(0deg) scale(1);
+    opacity: 1;
   }
 }
 
-.animate-dice-tumble {
-  animation: dice-tumble 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+.animate-card-flip {
+  animation: card-flip-pop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes cartoon-pop {
+  0% {
+    transform: scale(0.55) rotate(-4deg);
+    opacity: 0;
+  }
+  55% {
+    transform: scale(1.08) rotate(1.5deg);
+    opacity: 1;
+  }
+  78% {
+    transform: scale(0.97) rotate(-0.8deg);
+  }
+  100% {
+    transform: scale(1) rotate(-1deg);
+    opacity: 1;
+  }
+}
+
+.animate-cartoon-pop {
+  animation: cartoon-pop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes joker-wiggle {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-3deg) scale(1.03);
+  }
+  75% {
+    transform: rotate(3deg) scale(1.03);
+  }
+}
+
+.animate-joker-wiggle {
+  animation: joker-wiggle 0.42s ease-in-out;
 }
 
 /* Animaciones 2D de jugadores */
@@ -647,6 +682,227 @@
 .animate-ball-spin {
   transform-origin: 0px 0px;
   animation: ball-spin 0.16s linear infinite;
+}
+
+/* Experiencia TCG 3D para Modo Cartas */
+.tcg-perspective {
+  perspective: 1000px;
+}
+
+.tcg-preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.tcg-backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+@keyframes tcg-draw-fly {
+  0% {
+    transform: translateX(-95px) translateY(-18px) rotate(-10deg) rotateY(180deg) scale(0.84);
+    opacity: 0.72;
+  }
+  48% {
+    transform: translateX(-18px) translateY(-22px) rotate(2deg) rotateY(90deg) scale(1.14);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(0px) translateY(0px) rotate(0deg) rotateY(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-tcg-draw-fly {
+  transform-style: preserve-3d;
+  animation: tcg-draw-fly 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes tcg-deck-lift {
+  0% {
+    transform: translate(0px, 0px) rotate(0deg) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(22px, -18px) rotate(9deg) scale(1.06);
+    opacity: 0;
+  }
+}
+
+.animate-tcg-deck-lift {
+  animation: tcg-deck-lift 0.2s ease-out forwards;
+}
+
+@keyframes tcg-deal-hand {
+  0% {
+    transform: translate(-18px, -16px) scale(0.86);
+    opacity: 0;
+  }
+  100% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-tcg-deal-hand {
+  animation: tcg-deal-hand 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes tcg-deck-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.25), 0 10px 20px rgba(0, 0, 0, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 18px 2px rgba(251, 191, 36, 0.48), 0 10px 22px rgba(0, 0, 0, 0.55);
+  }
+}
+
+.animate-tcg-deck-glow {
+  animation: tcg-deck-glow 2s ease-in-out infinite;
+}
+
+/* Revelación 3D protagonista en el centro del estadio */
+.tcg-flip-wrap {
+  perspective: 1000px;
+  opacity: 0;
+  transform: translate(120px, 70px) scale(0.45) rotate(12deg);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s;
+}
+
+.tcg-flip-wrap.fly-in {
+  opacity: 1;
+  transform: translate(0, -18px) scale(1) rotate(0deg);
+}
+
+.tcg-flip-wrap.fly-out {
+  opacity: 0;
+  transform: translate(-115px, -54px) scale(0.58) rotate(-14deg);
+  transition: transform 0.28s ease-in, opacity 0.24s ease-in;
+}
+
+.tcg-flip-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tcg-flip-wrap.flipped .tcg-flip-inner {
+  transform: rotateY(180deg);
+}
+
+.tcg-flip-face {
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+.tcg-flip-front {
+  transform: rotateY(180deg);
+}
+
+.tcg-rarity-gold {
+  background: radial-gradient(circle at 50% 25%, #78350f, #1c1917 85%);
+  border-color: #fbbf24;
+  box-shadow: 0 0 36px rgba(251, 191, 36, 0.75), 0 22px 48px rgba(0, 0, 0, 0.85);
+}
+
+.tcg-rarity-emerald {
+  background: radial-gradient(circle at 50% 25%, #065f46, #091521 85%);
+  border-color: #34d399;
+  box-shadow: 0 0 30px rgba(52, 211, 153, 0.65), 0 22px 48px rgba(0, 0, 0, 0.85);
+}
+
+.tcg-rarity-out {
+  background: radial-gradient(circle at 50% 25%, #7f1d1d, #0f172a 85%);
+  border-color: #f87171;
+  box-shadow: 0 0 28px rgba(239, 68, 68, 0.55), 0 22px 48px rgba(0, 0, 0, 0.85);
+}
+
+.tcg-rarity-joker {
+  background: linear-gradient(135deg, #581c87 0%, #9d174d 50%, #312e81 100%);
+  border-color: #f0abfc;
+  box-shadow: 0 0 40px rgba(217, 70, 239, 0.85), 0 22px 48px rgba(0, 0, 0, 0.85);
+}
+
+@keyframes tcg-float-secret {
+  0%, 100% {
+    transform: translateX(-50%) translateY(0px);
+  }
+  50% {
+    transform: translateX(-50%) translateY(-4px);
+  }
+}
+
+.animate-tcg-float-secret {
+  animation: tcg-float-secret 2.2s ease-in-out infinite;
+}
+
+@keyframes tcg-pulse-hint {
+  0%, 100% {
+    opacity: 0.68;
+    transform: translateX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(-3px);
+  }
+}
+
+.animate-tcg-pulse-hint {
+  animation: tcg-pulse-hint 1.8s ease-in-out infinite;
+}
+
+@keyframes tcg-banner-pop {
+  0% {
+    transform: scale(0.74);
+    opacity: 0.4;
+  }
+  60% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-tcg-banner-pop {
+  animation: tcg-banner-pop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes tcg-fly-to-hand {
+  0% {
+    transform: translate(0px, 0px) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-110px, 165px) scale(0.72) rotate(-10deg);
+    opacity: 0;
+  }
+}
+
+.animate-tcg-fly-to-hand {
+  animation: tcg-fly-to-hand 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.tcg-deck-shine::after {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.22) 50%, transparent 62%);
+  transform: translateX(-100%) rotate(15deg);
+  transition: transform 0.6s;
+  pointer-events: none;
+}
+
+.group:hover .tcg-deck-shine::after {
+  transform: translateX(100%) rotate(15deg);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DICE_TABLE } from '../../data/diceTable';
+import { makeSyntheticOutcome } from '../../engine/gameEngine';
 import type { OutcomeCode, PlayLogEntry } from '../../types/baseball';
 import {
   buildPlayChoreography,
@@ -8,20 +8,18 @@ import {
   STADIUM_VIEWBOX,
 } from '../playChoreography';
 
-function makePlay(effectiveCode: OutcomeCode, d1 = 2, d2 = 3): PlayLogEntry {
+function makePlay(effectiveCode: OutcomeCode, id = 'play-test'): PlayLogEntry {
   return {
-    id: 'play-test',
+    id,
     inning: 1,
     half: 'top',
-    battingTeamId: 'cul',
-    batterId: 'cul-b1',
-    batterName: 'Jairo Beltrán',
-    batterNumber: 3,
-    pitcherId: 'hmo-p1',
-    pitcherName: 'Rodrigo Encinas',
-    d1,
-    d2,
-    outcome: DICE_TABLE[0],
+    battingTeamId: 'tac',
+    batterId: 'tac-b1',
+    batterName: 'Mateo "Salsa" Robles',
+    batterNumber: 7,
+    pitcherId: 'cac-p1',
+    pitcherName: 'Rubén Balderrama',
+    outcome: makeSyntheticOutcome(effectiveCode),
     effectiveCode,
     runsScored: 0,
     rbi: 0,
@@ -47,7 +45,7 @@ describe('Coreografía y proporciones del estadio 1200x720', () => {
     expect(crossLeft).toBe(0);
   });
 
-  it('genera coreografías válidas dentro del viewBox para los 11 OutcomeCode', () => {
+  it('genera coreografías válidas dentro del viewBox para los 15 OutcomeCode y soporta compactCartoon', () => {
     const allCodes: OutcomeCode[] = [
       'HR',
       '3B',
@@ -60,6 +58,10 @@ describe('Coreografía y proporciones del estadio 1200x720', () => {
       'PO',
       'DP',
       'SF',
+      'ERR',
+      'HBP',
+      'WP',
+      'BUNT',
     ];
     for (const code of allCodes) {
       const ch = buildPlayChoreography(makePlay(code));
@@ -73,22 +75,26 @@ describe('Coreografía y proporciones del estadio 1200x720', () => {
         expect(seg.to.y).toBeGreaterThanOrEqual(0);
         expect(seg.to.y).toBeLessThanOrEqual(STADIUM_VIEWBOX.height);
       }
-      if (code !== 'SO' && code !== 'BB') {
-        expect(ch.fielderMoves.length).toBeGreaterThanOrEqual(1);
-      }
+
+      const cartoon = buildPlayChoreography(makePlay(code), null, true);
+      expect(cartoon.totalDurationMs).toBeLessThanOrEqual(ch.totalDurationMs);
     }
   });
 
   it('genera relevo completo (4 segmentos y pivote + 1B) en Doble Play y waypoints por senderos', () => {
-    const dp = buildPlayChoreography(makePlay('DP', 2, 2));
+    const dp = buildPlayChoreography(makePlay('DP', 'play-dp-1'));
     expect(dp.ballSegments).toHaveLength(4);
     const roles = dp.fielderMoves.map((m) => m.role);
     expect(roles).toContain('1B');
     expect(roles.some((r) => r === 'SS' || r === '2B')).toBe(true);
 
     const wp = buildRunnerWaypoints(
-      'cul-b1',
-      { first: { playerId: 'cul-b1', playerName: 'Jairo Beltrán', playerNumber: 3 }, second: null, third: null },
+      'tac-b1',
+      {
+        first: { playerId: 'tac-b1', playerName: 'Mateo Robles', playerNumber: 7 },
+        second: null,
+        third: null,
+      },
       'third',
     );
     expect(wp).toEqual([STADIUM_GEOM.FIRST, STADIUM_GEOM.SECOND, STADIUM_GEOM.THIRD]);

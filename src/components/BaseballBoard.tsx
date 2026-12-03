@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getTeamById } from '../data/lmpTeams';
+import { getTeamById } from '../data/leagueTeams';
 import {
   getCurrentBatter,
   getEffectiveOutcomeLabel,
   getKeySituation,
 } from '../engine/gameEngine';
+import { useViewportMode } from '../hooks/useViewportMode';
 import type { GameState } from '../types/baseball';
 import {
   buildPlayChoreography,
@@ -30,6 +31,9 @@ interface BaseballBoardProps {
   game: GameState;
   playPulseKey: number;
   vendorShout?: VendorShoutEvent | null;
+  cartoonMode?: boolean;
+  onOpenBoxScore?: () => void;
+  onBoardPointerDown?: () => void;
 }
 
 interface CrowdPerson {
@@ -124,7 +128,15 @@ const ROLE_TITLES: Record<FielderRole, string> = {
   '1B': 'Primera Base (1B)',
 };
 
-export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoardProps) {
+export function BaseballBoard({
+  game,
+  playPulseKey,
+  vendorShout,
+  cartoonMode = false,
+  onOpenBoxScore,
+  onBoardPointerDown,
+}: BaseballBoardProps) {
+  const viewport = useViewportMode();
   const [swingActive, setSwingActive] = useState(false);
   const [fielderPhase, setFielderPhase] = useState<'idle' | 'chase'>('idle');
   const [impactVisible, setImpactVisible] = useState(false);
@@ -138,8 +150,8 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
 
   const choreography = useMemo(() => {
     if (!lastPlay || playPulseKey <= 0) return null;
-    return buildPlayChoreography(lastPlay, game.lastBallLanding);
-  }, [lastPlay, playPulseKey, game.lastBallLanding]);
+    return buildPlayChoreography(lastPlay, game.lastBallLanding, cartoonMode);
+  }, [lastPlay, playPulseKey, game.lastBallLanding, cartoonMode]);
 
   useEffect(() => {
     if (!choreography || playPulseKey <= 0) {
@@ -282,9 +294,10 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
   const isHr = effectiveCode === 'HR';
   const isHit =
     effectiveCode === '1B' || effectiveCode === '2B' || effectiveCode === '3B';
-  const isWalk = effectiveCode === 'BB';
+  const isWalk = effectiveCode === 'BB' || effectiveCode === 'HBP';
+  const isEvent = effectiveCode === 'ERR' || effectiveCode === 'WP';
   const isStrikeout = effectiveCode === 'SO';
-  const isOut = Boolean(lastPlay && !isHr && !isHit && !isWalk);
+  const isOut = Boolean(lastPlay && !isHr && !isHit && !isWalk && !isEvent);
   const isCrowdExcited = Boolean(
     lastPlay && (isHr || game.isWalkOff || isHit || lastPlay.runsScored > 0),
   );
@@ -297,9 +310,11 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
   );
 
   const bannerLabel = lastPlay
-    ? effectiveCode === 'HR' && lastPlay.runsScored === 4
-      ? '¡GRAND SLAM!'
-      : getEffectiveOutcomeLabel(effectiveCode!)
+    ? lastPlay.isJoker && lastPlay.cardTitle
+      ? `${lastPlay.cardEmoji ?? '🃏'} ${lastPlay.cardTitle}`
+      : effectiveCode === 'HR' && lastPlay.runsScored === 4
+        ? '¡GRAND SLAM!'
+        : getEffectiveOutcomeLabel(effectiveCode!)
     : '';
 
   const moveByRole = useMemo(() => {
@@ -366,13 +381,26 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
     );
   };
 
+  const svgAspectRatio = cartoonMode && viewport.isPortrait ? 'xMidYMid slice' : 'xMidYMid meet';
+
   return (
-    <div className="relative flex w-full flex-col bg-[var(--bg-base)] lg:h-[calc(100dvh-56px)] lg:items-center lg:justify-center lg:overflow-hidden">
+    <div
+      onPointerDown={onBoardPointerDown}
+      className={`relative flex w-full flex-col bg-[var(--bg-base)] lg:items-center lg:justify-center lg:overflow-hidden ${
+        cartoonMode ? 'h-full overflow-hidden' : 'lg:h-[calc(100dvh-56px)]'
+      }`}
+    >
       {/* Estadio 2D Proporcionado 1200x720 */}
-      <div className="relative order-2 flex aspect-[1200/720] max-h-[44dvh] w-full items-center justify-center overflow-hidden sm:max-h-[52dvh] lg:order-none lg:aspect-auto lg:h-full lg:max-h-none">
+      <div
+        className={`relative flex w-full items-center justify-center overflow-hidden ${
+          cartoonMode
+            ? 'h-full'
+            : 'order-2 aspect-[1200/720] max-h-[44dvh] sm:max-h-[52dvh] lg:order-none lg:aspect-auto lg:h-full lg:max-h-none'
+        }`}
+      >
         <svg
           viewBox={`0 0 ${STADIUM_VIEWBOX.width} ${STADIUM_VIEWBOX.height}`}
-          preserveAspectRatio="xMidYMid meet"
+          preserveAspectRatio={svgAspectRatio}
           className="h-full w-full select-none"
         >
         <defs>
@@ -1075,8 +1103,144 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
         )}
       </div>
 
-      {/* Pizarra Monumental + Banner de Resultado apilados sin solapamiento */}
-      <div className="order-1 z-20 flex w-full flex-col items-center gap-1 px-2 pt-2 lg:pointer-events-none lg:order-none lg:absolute lg:top-2 lg:left-1/2 lg:w-auto lg:max-w-[96vw] lg:-translate-x-1/2 lg:gap-1.5 lg:p-0">
+      {/* Pizarra: Broadcast Bug compacto en Modo Cartas, Monumental en The Show */}
+      {cartoonMode ? (
+        <div className="pointer-events-none absolute top-2 inset-x-0 z-20 flex flex-col items-center gap-1.5 px-2.5 sm:px-4">
+          <button
+            type="button"
+            onClick={onOpenBoxScore}
+            title="Toca para ver el Box Score completo"
+            className="pointer-events-auto w-full max-w-[460px] cursor-pointer rounded-2xl border border-amber-400/40 bg-gradient-to-b from-[#101a30]/95 to-[#091020]/95 px-2.5 py-1.5 text-left shadow-[0_8px_22px_rgba(0,0,0,0.55)] backdrop-blur-md transition hover:border-amber-300/75 active:scale-[0.99]"
+          >
+            <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-extrabold">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <span className="font-display truncate text-xs tracking-wider text-amber-300 uppercase sm:text-sm">
+                  {homeTeam.stadium}
+                </span>
+                {keySituation && (
+                  <span className="shrink-0 rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-black text-amber-200">
+                    {keySituation}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                {game.isFinished ? (
+                  <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-black text-amber-300 uppercase">
+                    Final {game.isWalkOff ? '• Walk-Off' : ''}
+                  </span>
+                ) : (
+                  <>
+                    <span className="rounded-md border border-emerald-400/35 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-300 uppercase">
+                      {game.half === 'top' ? '▲ Alta' : '▼ Baja'} {game.inning}ª
+                    </span>
+                    <div className="flex items-center gap-1" title={`${game.outs} Outs`}>
+                      <span className="text-[9px] font-bold text-slate-400">OUT</span>
+                      {[0, 1, 2].map((idx) => (
+                        <span
+                          key={idx}
+                          className={`h-2 w-2 rounded-full border ${
+                            idx < game.outs
+                              ? 'border-rose-200 bg-rose-500 shadow-[0_0_7px_rgba(244,63,94,0.95)]'
+                              : 'border-slate-500/70 bg-slate-800/80'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div
+                className={`flex items-center justify-between rounded-lg border px-2 py-1 ${
+                  !game.isFinished && game.half === 'top'
+                    ? 'border-amber-400/60 bg-amber-400/10'
+                    : 'border-white/10 bg-white/5'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <TeamBadge team={awayTeam} size="xs" />
+                  <span className="font-display text-sm leading-none text-white">
+                    {awayTeam.shortName}
+                  </span>
+                  {game.mode === 'ai' && game.userSide === 'away' && (
+                    <span className="rounded bg-amber-400/20 px-1 text-[8px] font-black text-amber-300">
+                      TÚ
+                    </span>
+                  )}
+                </div>
+                <div className="font-mono-stats flex items-baseline gap-1.5">
+                  <span className="text-base leading-none font-black text-white">
+                    {game.away.runs}
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    {game.away.hits}H {game.away.errors}E
+                  </span>
+                </div>
+              </div>
+
+              <div
+                className={`flex items-center justify-between rounded-lg border px-2 py-1 ${
+                  !game.isFinished && game.half === 'bottom'
+                    ? 'border-amber-400/60 bg-amber-400/10'
+                    : 'border-white/10 bg-white/5'
+                }`}
+              >
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <TeamBadge team={homeTeam} size="xs" />
+                  <span className="font-display text-sm leading-none text-white">
+                    {homeTeam.shortName}
+                  </span>
+                  {game.mode === 'ai' && game.userSide === 'home' && (
+                    <span className="rounded bg-amber-400/20 px-1 text-[8px] font-black text-amber-300">
+                      TÚ
+                    </span>
+                  )}
+                </div>
+                <div className="font-mono-stats flex items-baseline gap-1.5">
+                  <span className="text-base leading-none font-black text-white">
+                    {game.home.runs}
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    {game.home.hits}H {game.home.errors}E
+                  </span>
+                </div>
+              </div>
+            </div>
+          </button>
+
+          {/* Letrero neón central dinámico */}
+          <div
+            key={`banner-${playPulseKey}`}
+            className={`animate-tcg-banner-pop rounded-full border px-3.5 py-0.5 text-center shadow-lg ${
+              !lastPlay
+                ? 'border-emerald-300/70 bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-[0_0_16px_rgba(16,185,129,0.65)]'
+                : lastPlay.isJoker
+                  ? 'border-fuchsia-200 bg-gradient-to-r from-purple-600 to-pink-500 text-white shadow-[0_0_18px_rgba(217,70,239,0.7)]'
+                  : isHr || game.isWalkOff
+                    ? 'border-amber-200 bg-gradient-to-r from-amber-500 to-yellow-400 text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.75)]'
+                    : isHit || isWalk || isEvent
+                      ? 'border-emerald-200 bg-gradient-to-r from-emerald-600 to-emerald-400 text-slate-950 shadow-[0_0_16px_rgba(16,185,129,0.65)]'
+                      : 'border-rose-300/75 bg-gradient-to-r from-rose-700 to-red-600 text-white shadow-[0_0_16px_rgba(239,68,68,0.65)]'
+            }`}
+          >
+            <span className="font-display text-sm tracking-wider uppercase sm:text-base">
+              {lastPlay ? (
+                <>
+                  {bannerLabel}
+                  {lastPlay.runsScored > 0 ? ` • +${lastPlay.runsScored} C` : ''}
+                  {game.isWalkOff ? ' • ¡WALK-OFF!' : ''}
+                </>
+              ) : (
+                '⚾ ¡PLAY BALL!'
+              )}
+            </span>
+          </div>
+        </div>
+      ) : (
+        <div className="order-1 z-20 flex w-full flex-col items-center gap-1 px-2 pt-2 lg:pointer-events-none lg:order-none lg:absolute lg:top-2 lg:left-1/2 lg:w-auto lg:max-w-[96vw] lg:-translate-x-1/2 lg:gap-1.5 lg:p-0">
         <div className="pointer-events-auto w-full max-w-full overflow-x-auto rounded-2xl border-2 border-amber-400/50 bg-[var(--bg-surface)]/95 px-2.5 py-1.5 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-md sm:px-3 sm:py-2 lg:w-auto">
           <div className="mb-1 flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/80 pb-1 sm:mb-1.5 sm:gap-3">
             <div className="flex items-center gap-2">
@@ -1221,16 +1385,20 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
         {lastPlay && (
           <div
             key={`banner-${playPulseKey}`}
-            className={`rounded-full border px-4 py-0.5 text-center shadow-lg backdrop-blur-md ${
-              isHr || game.isWalkOff
-                ? 'animate-pulse-glow border-amber-300 bg-amber-400 text-slate-950'
-                : isHit
-                  ? 'border-emerald-300 bg-emerald-400 text-slate-950'
-                  : isWalk
-                    ? 'border-sky-300 bg-sky-400 text-slate-950'
-                    : isOut
-                      ? 'border-rose-300/70 bg-rose-950/95 text-rose-100'
-                      : 'border-slate-500 bg-slate-900/95 text-white'
+            className={`rounded-full px-4 py-0.5 text-center shadow-lg backdrop-blur-md ${
+              cartoonMode ? 'border-2' : 'border'
+            } ${
+              lastPlay.isJoker
+                ? 'border-fuchsia-200 bg-fuchsia-600 text-white'
+                : isHr || game.isWalkOff
+                  ? 'animate-pulse-glow border-amber-300 bg-amber-400 text-slate-950'
+                  : isHit
+                    ? 'border-emerald-300 bg-emerald-400 text-slate-950'
+                    : isWalk || isEvent
+                      ? 'border-sky-300 bg-sky-400 text-slate-950'
+                      : isOut
+                        ? 'border-rose-300/70 bg-rose-950/95 text-rose-100'
+                        : 'border-slate-500 bg-slate-900/95 text-white'
             }`}
           >
             <span className="font-display text-sm tracking-wider sm:text-base">
@@ -1241,6 +1409,7 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }
