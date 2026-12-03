@@ -20,6 +20,7 @@ import {
 import { useState } from 'react';
 import { getTeamById, LMP_TEAMS } from '../data/lmpTeams';
 import type { AiSpeed, GameMode, GameplayStyle, SeasonState } from '../types/baseball';
+import { getAppVersionLabel } from '../utils/version';
 import { DiceTablePanel } from './DiceTablePanel';
 import { TeamBadge } from './TeamBadge';
 
@@ -212,6 +213,12 @@ export function MainMenu({
               </div>
               <ArrowRight className="h-4 w-4 text-slate-300 transition group-hover:translate-x-1" />
             </button>
+          </div>
+
+          <div className="mt-5 flex justify-center">
+            <span className="font-mono-stats rounded-full border border-slate-700/80 bg-[var(--bg-base)]/80 px-3 py-1 text-[11px] font-semibold text-slate-400">
+              {getAppVersionLabel()}
+            </span>
           </div>
         </div>
       </div>

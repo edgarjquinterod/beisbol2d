@@ -104,8 +104,10 @@ export function ShowFieldingView({
     [arcProfile],
   );
 
-  const { isPortrait, isCompactLandscape, isTouchCoarse } = useViewportMode();
-  const useTouchCopy = isPortrait || isTouchCoarse;
+  const { isMobile, isPortrait, isCompactLandscape, isTouchCoarse } = useViewportMode();
+  const isResponsiveFielding = isMobile || isTouchCoarse;
+  const autoChaseFielder = userIsFielding && isResponsiveFielding;
+  const useTouchCopy = isResponsiveFielding;
 
   const [stage, setStage] = useState<FieldingStage>('chase');
   const [activePos, setActivePos] = useState<Point>(() => ({
@@ -127,10 +129,11 @@ export function ShowFieldingView({
   const [runnerPos, setRunnerPos] = useState<Point>(FIELD_GEOM.HOME);
   const [isDiving, setIsDiving] = useState(false);
   const [inCatchRadius, setInCatchRadius] = useState(false);
+  const [queuedThrow, setQueuedThrow] = useState<BaseTarget | null>(null);
   const [bannerMsg, setBannerMsg] = useState<string | null>(
     userIsFielding
-      ? useTouchCopy
-        ? '¡Toca o arrastra para perseguir la bola!'
+      ? autoChaseFielder
+        ? 'Fildeador automático • Elige a qué base tirar'
         : '¡Persigue la bola! (Ratón / WASD / Stick • Espacio: Lance)'
       : null,
   );
@@ -142,6 +145,7 @@ export function ShowFieldingView({
   const posRef = useRef<Point>({ ...FIELD_INITIAL_POSITIONS[initialRole] });
   const pointerTargetRef = useRef<Point | null>(null);
   const lastPointerTypeRef = useRef<string>('mouse');
+  const queuedThrowRef = useRef<BaseTarget | null>(null);
   const keysRef = useRef<Set<string>>(new Set());
   const gamepadVecRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const diveUntilRef = useRef<number>(0);
@@ -178,6 +182,8 @@ export function ShowFieldingView({
   const executeThrow = useCallback(
     (target: BaseTarget) => {
       if (stageRef.current !== 'holding' || doneTriggeredRef.current) return;
+      queuedThrowRef.current = null;
+      setQueuedThrow(null);
       const from = { ...posRef.current };
       const to = getBasePoint(target);
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
@@ -200,8 +206,32 @@ export function ShowFieldingView({
     [soundEnabled],
   );
 
+  const handleSelectThrowBase = useCallback(
+    (target: BaseTarget) => {
+      if (!userIsFielding || doneTriggeredRef.current) return;
+      if (stageRef.current === 'holding') {
+        executeThrow(target);
+        return;
+      }
+      if (stageRef.current === 'chase' && autoChaseFielder) {
+        queuedThrowRef.current = target;
+        setQueuedThrow(target);
+        const baseLabel =
+          target === 'first'
+            ? '1ª'
+            : target === 'second'
+              ? '2ª'
+              : target === 'third'
+                ? '3ª'
+                : 'Home';
+        setBannerMsg(`Tiro preparado a ${baseLabel} — fildeador corriendo por la bola`);
+      }
+    },
+    [userIsFielding, autoChaseFielder, executeThrow],
+  );
+
   const triggerDive = useCallback(() => {
-    if (!userIsFielding || stageRef.current !== 'chase' || modalBlocked) return;
+    if (!userIsFielding || autoChaseFielder || stageRef.current !== 'chase' || modalBlocked) return;
     const now = performance.now();
     if (now < diveUntilRef.current + 300) return;
 
@@ -320,7 +350,7 @@ export function ShowFieldingView({
         let vy = 0;
         const divingNow = now < diveUntilRef.current;
 
-        if (userIsFielding) {
+        if (userIsFielding && !autoChaseFielder) {
           if (divingNow) {
             vx = diveVecRef.current.x * 1.72;
             vy = diveVecRef.current.y * 1.72;
@@ -352,7 +382,7 @@ export function ShowFieldingView({
             }
           }
         } else {
-          // Defensa IA (cuando el usuario batea) calibrada para realismo de hits vs outs
+          // Persecución automática (defensa IA o modo responsivo móvil)
           const chaseTarget =
             expectedCode === '1B' || expectedCode === '2B' || expectedCode === '3B'
               ? ball.landed
@@ -364,8 +394,15 @@ export function ShowFieldingView({
           const dx = chaseTarget.x - posRef.current.x;
           const dy = chaseTarget.y - posRef.current.y;
           const dist = Math.hypot(dx, dy);
-          const aiSpeedScale =
-            expectedCode === '3B'
+          const chaseSpeedScale = autoChaseFielder
+            ? expectedCode === '3B'
+              ? 0.7
+              : expectedCode === '2B'
+                ? 0.78
+                : expectedCode === '1B'
+                  ? 0.88
+                  : 1.08
+            : expectedCode === '3B'
               ? 0.62
               : expectedCode === '2B'
                 ? 0.72
@@ -373,8 +410,8 @@ export function ShowFieldingView({
                   ? 0.85
                   : 1.05;
           if (dist > 4) {
-            vx = (dx / dist) * aiSpeedScale;
-            vy = (dy / dist) * aiSpeedScale;
+            vx = (dx / dist) * chaseSpeedScale;
+            vy = (dy / dist) * chaseSpeedScale;
           }
         }
 
@@ -420,18 +457,25 @@ export function ShowFieldingView({
             window.setTimeout(() => {
               executeThrow(smartDefaultBase);
             }, 180);
+          } else if (autoChaseFielder && queuedThrowRef.current) {
+            const queued = queuedThrowRef.current;
+            queuedThrowRef.current = null;
+            setQueuedThrow(null);
+            window.setTimeout(() => {
+              executeThrow(queued);
+            }, 120);
           } else {
             setBannerMsg(
               useTouchCopy
                 ? '¡BOLA EN GUANTE! Toca la base para tirar'
                 : '¡BOLA EN GUANTE! Elige a qué base tirar (1/2/3/4, Clic o Espacio)',
             );
-            // Respaldo para evitar bloqueo si el jugador no presiona tecla tras 2.6s
+            // Respaldo para evitar bloqueo si el jugador no presiona tecla tras unos segundos
             window.setTimeout(() => {
               if (stageRef.current === 'holding' && !doneTriggeredRef.current) {
                 executeThrow(smartDefaultBase);
               }
-            }, 2600);
+            }, isResponsiveFielding ? 3200 : 2600);
           }
         }
       } else if (stageRef.current === 'throwing' && throwStateRef.current) {
@@ -475,6 +519,8 @@ export function ShowFieldingView({
     expectedCode,
     soundEnabled,
     userIsFielding,
+    autoChaseFielder,
+    isResponsiveFielding,
     smartDefaultBase,
     executeThrow,
     finishWithOutcome,
@@ -488,7 +534,7 @@ export function ShowFieldingView({
 
   const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     lastPointerTypeRef.current = e.pointerType;
-    if (!userIsFielding || stageRef.current !== 'chase') return;
+    if (!userIsFielding || autoChaseFielder || stageRef.current !== 'chase') return;
     if (e.pointerType === 'touch') {
       try {
         e.currentTarget.setPointerCapture(e.pointerId);
@@ -500,7 +546,7 @@ export function ShowFieldingView({
   };
 
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!userIsFielding || stageRef.current !== 'chase') return;
+    if (!userIsFielding || autoChaseFielder || stageRef.current !== 'chase') return;
     setPointerGoalFromEvent(e.currentTarget, e.clientX, e.clientY);
   };
 
@@ -515,7 +561,7 @@ export function ShowFieldingView({
   };
 
   const handleSvgClick = () => {
-    if (!userIsFielding) return;
+    if (!userIsFielding || autoChaseFielder) return;
     if (lastPointerTypeRef.current === 'touch') return;
     if (stageRef.current === 'chase') {
       triggerDive();
@@ -598,13 +644,15 @@ export function ShowFieldingView({
   const fieldSvg = (
     <svg
       viewBox={isPortrait ? '70 90 1060 610' : '0 0 1200 720'}
-      preserveAspectRatio={isPortrait ? 'xMidYMid meet' : 'xMidYMid slice'}
+      preserveAspectRatio={isResponsiveFielding ? 'xMidYMid meet' : 'xMidYMid slice'}
       onPointerDown={handleSvgPointerDown}
       onPointerMove={handleSvgPointerMove}
       onPointerUp={handleSvgPointerUpOrCancel}
       onPointerCancel={handleSvgPointerUpOrCancel}
       onClick={handleSvgClick}
-      className={`block w-full touch-none cursor-crosshair select-none ${
+      className={`block w-full touch-none select-none ${
+        autoChaseFielder ? 'cursor-default' : 'cursor-crosshair'
+      } ${
         isPortrait
           ? 'h-full'
           : isCompactLandscape
@@ -684,47 +732,53 @@ export function ShowFieldingView({
         />
       )}
 
-      {/* Blancos de tiro sobre las 4 bases al tener la pelota */}
-      {userIsFielding && stage === 'holding' && (
+      {/* Blancos de tiro sobre las 4 bases (disponibles al correr en móvil o al tener la pelota) */}
+      {((userIsFielding && stage === 'holding') || (autoChaseFielder && stage === 'chase')) && (
         <g>
-          {baseButtons.map((b) => (
-            <g
-              key={b.id}
-              transform={`translate(${b.pos.x}, ${b.pos.y - 26})`}
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                if (e.pointerType !== 'mouse' || e.button === 0) {
-                  executeThrow(b.id);
-                }
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                if (e.detail === 0) executeThrow(b.id);
-              }}
-              className="cursor-pointer"
-            >
-              <rect
-                x={isPortrait ? -32 : -26}
-                y={isPortrait ? -16 : -14}
-                width={isPortrait ? 64 : 52}
-                height={isPortrait ? 32 : 26}
-                rx="8"
-                fill={b.id === smartDefaultBase ? '#f59e0b' : '#0f172a'}
-                stroke="#f8fafc"
-                strokeWidth="1.8"
-              />
-              <text
-                x="0"
-                y="4"
-                textAnchor="middle"
-                fill={b.id === smartDefaultBase ? '#09111e' : '#f8fafc'}
-                fontSize={isPortrait ? 14 : 12}
-                fontWeight="900"
+          {baseButtons.map((b) => {
+            const isQueued = b.id === queuedThrow;
+            const isSuggested = b.id === smartDefaultBase && !queuedThrow;
+            const fill = isQueued ? '#34d399' : isSuggested ? '#f59e0b' : '#0f172a';
+            const textColor = isQueued || isSuggested ? '#09111e' : '#f8fafc';
+            return (
+              <g
+                key={b.id}
+                transform={`translate(${b.pos.x}, ${b.pos.y - 26})`}
+                onPointerDown={(e) => {
+                  e.stopPropagation();
+                  if (e.pointerType !== 'mouse' || e.button === 0) {
+                    handleSelectThrowBase(b.id);
+                  }
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (e.detail === 0) handleSelectThrowBase(b.id);
+                }}
+                className="cursor-pointer"
               >
-                {b.label}
-              </text>
-            </g>
-          ))}
+                <rect
+                  x={isResponsiveFielding ? -32 : -26}
+                  y={isResponsiveFielding ? -16 : -14}
+                  width={isResponsiveFielding ? 64 : 52}
+                  height={isResponsiveFielding ? 32 : 26}
+                  rx="8"
+                  fill={fill}
+                  stroke="#f8fafc"
+                  strokeWidth={isQueued ? '2.4' : '1.8'}
+                />
+                <text
+                  x="0"
+                  y="4"
+                  textAnchor="middle"
+                  fill={textColor}
+                  fontSize={isResponsiveFielding ? 14 : 12}
+                  fontWeight="900"
+                >
+                  {b.label}
+                </text>
+              </g>
+            );
+          })}
         </g>
       )}
     </svg>
@@ -734,6 +788,73 @@ export function ShowFieldingView({
     <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-300">
       <Sparkles className="h-4 w-4 shrink-0" />
       <span>{resolvedOutcome.playSummary}</span>
+    </div>
+  ) : autoChaseFielder ? (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px] font-extrabold tracking-wider uppercase">
+        <span
+          className={`flex items-center gap-1 ${
+            stage === 'holding'
+              ? 'text-emerald-300'
+              : stage === 'throwing'
+                ? 'text-sky-300'
+                : 'text-sky-300'
+          }`}
+        >
+          <Crosshair className="h-3.5 w-3.5" />
+          {stage === 'holding'
+            ? '¡Bola en Guante! Tirar a Base'
+            : stage === 'throwing'
+              ? 'Lanzando a base...'
+              : `${initialRole} corre automático`}
+        </span>
+        {stage === 'chase' && (
+          <span className={queuedThrow ? 'text-emerald-300' : 'text-amber-300'}>
+            {queuedThrow
+              ? `Pre-tiro: ${
+                  queuedThrow === 'first'
+                    ? '1B'
+                    : queuedThrow === 'second'
+                      ? '2B'
+                      : queuedThrow === 'third'
+                        ? '3B'
+                        : 'HOME'
+                }`
+              : 'Elige base de tiro'}
+          </span>
+        )}
+      </div>
+      <div className="grid grid-cols-4 gap-1.5">
+        {baseButtons.map((b) => {
+          const isQueued = b.id === queuedThrow;
+          const isSuggested = b.id === smartDefaultBase && !queuedThrow;
+          return (
+            <button
+              key={b.id}
+              type="button"
+              disabled={stage === 'throwing'}
+              onPointerDown={(e) => {
+                if (e.pointerType !== 'mouse' || e.button === 0) {
+                  e.preventDefault();
+                  handleSelectThrowBase(b.id);
+                }
+              }}
+              onClick={(e) => {
+                if (e.detail === 0) handleSelectThrowBase(b.id);
+              }}
+              className={`min-h-[48px] cursor-pointer touch-manipulation rounded-xl border py-2 text-center transition active:scale-[0.97] disabled:opacity-60 ${
+                isQueued
+                  ? 'border-emerald-200 bg-emerald-400 font-black text-slate-950 shadow-[0_0_12px_rgba(52,211,153,0.45)]'
+                  : isSuggested
+                    ? 'border-amber-300 bg-amber-400 font-black text-slate-950'
+                    : 'border-slate-700 bg-slate-900 font-bold text-slate-100 hover:bg-slate-800'
+              }`}
+            >
+              <div className="text-sm">{b.label}</div>
+            </button>
+          );
+        })}
+      </div>
     </div>
   ) : userIsFielding ? (
     stage === 'holding' ? (
@@ -893,7 +1014,13 @@ export function ShowFieldingView({
       )}
 
       {/* HUD TÁCTICO INFERIOR DERECHO: LANCE / TIRO A BASES / SALTAR (SI BATEAS) */}
-      <div className="absolute right-3 bottom-3 z-20 w-[300px]">
+      <div
+        className={`z-20 ${
+          isResponsiveFielding
+            ? 'absolute right-2 bottom-[max(0.75rem,env(safe-area-inset-bottom))] w-[270px] sm:w-[300px]'
+            : 'absolute right-3 bottom-3 w-[300px]'
+        }`}
+      >
         <div className="rounded-xl border border-amber-400/35 bg-[#06101ed9] p-3 shadow-2xl backdrop-blur-md">
           {hudControlsContent}
         </div>

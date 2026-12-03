@@ -7,6 +7,7 @@
 | `1.0.0` | `2026-11-26` | The Designer | Definición inicial de paleta, tipografía y layout de estadio. |
 | `2.0.0` | `2026-11-27` | The Designer | Unificación estricta de tokens CSS, SVG `meet` sin recortes, overlays integrados al SVG, contraste dinámico en clubes LMP, banner apilado y accesibilidad móvil/teclado. |
 | `2.1.0` | `2026-12-03` | The Designer / Antigravity | Modo Portrait Responsivo Móvil: encuadres SVG dedicados en `ShowPlayfield` (`220 90 560 470`) y `ShowFieldingView` (`70 90 1060 610`), deck táctil inferior sin latencia, drawer tipo bottom-sheet, pizarra separada en Clásico 2d6, `100dvh` + safe areas y mapeo de puntero por `getScreenCTM()`. |
+| `2.2.0` | `2026-12-03` | The Designer / Antigravity | Insignia de versión en inicio (`v1.1.0 + build hash`) y fildeo responsivo automático en móvil (`isMobile \|\| isTouchCoarse`) con pre-selección de base de tiro, manteniendo intacto el fildeo manual en escritorio. |
 
 ## 1. Dirección Estética / Punto de Vista
 - **Concepto:** *Estadio Nocturno LMP — Broadcast Artesanal*. Se elimina la estética genérica de múltiples tarjetas oscuras para sostener una única vista inmersiva de estadio nocturno bajo reflectores, con pizarra monumental tipo box score, gradas con afición animada, césped franjeado y acabados cálidos en oro/ámbar sobre azul marino profundo.
