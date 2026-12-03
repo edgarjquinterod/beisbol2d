@@ -3,6 +3,7 @@ import { getTeamById } from '../../data/lmpTeams';
 import { createGame } from '../gameEngine';
 import {
   computeBallArcProfile,
+  computeLiveRunners,
   computePortraitCameraX,
   FIELD_GEOM,
   resolveFieldingPlay,
@@ -139,5 +140,53 @@ describe('Motor de fildeo en tiempo real (fieldingEngine)', () => {
     expect(computePortraitCameraX(600)).toBe(330);
     expect(computePortraitCameraX(100)).toBe(0);
     expect(computePortraitCameraX(1100)).toBe(660);
+  });
+
+  it('muestra y anima al bateador junto con todos los corredores previos en 1B, 2B y 3B', () => {
+    const base = makeShowTestGame();
+    const basesLoaded = {
+      ...base,
+      outs: 1,
+      bases: {
+        first: { playerId: 'p1', playerName: 'Corredor 1B', playerNumber: 11 },
+        second: { playerId: 'p2', playerName: 'Corredor 2B', playerNumber: 22 },
+        third: { playerId: 'p3', playerName: 'Corredor 3B', playerNumber: 33 },
+      },
+    };
+
+    const flyEarly = computeLiveRunners({
+      baseState: basesLoaded,
+      batterId: 'b9',
+      batterNumber: 99,
+      batterSpeed: 75,
+      elapsedMs: 900,
+      isAirBall: true,
+      ballLanded: false,
+      hangTimeMs: 1800,
+      expectedCode: 'FO',
+    });
+    expect(flyEarly).toHaveLength(4);
+    expect(flyEarly.map((r) => r.playerNumber)).toEqual([33, 22, 11, 99]);
+
+    const r3 = flyEarly.find((r) => r.fromBase === 'third')!;
+    expect(r3.pos).toEqual(FIELD_GEOM.THIRD);
+    const r1 = flyEarly.find((r) => r.fromBase === 'first')!;
+    expect(r1.pos.x).toBeLessThan(FIELD_GEOM.FIRST.x);
+    expect(r1.pos.y).toBeLessThan(FIELD_GEOM.FIRST.y);
+
+    const doubleLate = computeLiveRunners({
+      baseState: basesLoaded,
+      batterId: 'b9',
+      batterNumber: 99,
+      batterSpeed: 80,
+      elapsedMs: 6500,
+      isAirBall: true,
+      ballLanded: true,
+      hangTimeMs: 1500,
+      expectedCode: '2B',
+    });
+    const scoredR3 = doubleLate.find((r) => r.fromBase === 'third')!;
+    expect(scoredR3.scored).toBe(true);
+    expect(scoredR3.pos).toEqual(FIELD_GEOM.HOME);
   });
 });

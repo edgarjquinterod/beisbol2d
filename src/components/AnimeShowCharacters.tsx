@@ -94,8 +94,8 @@ interface AnimeBatterProps {
 }
 
 /**
- * Bateador con sprite anime de estudio en escala héroe MLB The Show (~256px)
- * con retinte automático del uniforme y arco cinético en el swing.
+ * Bateador con sprite anime de estudio en escala héroe MLB The Show (~238px de estatura)
+ * en perspectiva 3/4 detrás del receptor, con retinte automático del uniforme y arco cinético en el swing.
  */
 export function AnimeShowBatter({
   team,
@@ -105,7 +105,7 @@ export function AnimeShowBatter({
   swingType,
   baseY = 532,
 }: AnimeBatterProps) {
-  const batterX = standsLeft ? 648 : 352;
+  const batterX = standsLeft ? 632 : 368;
   const mirror = standsLeft ? -1 : 1;
   const swinging = phase === 'swing';
   const loading = phase === 'load';
@@ -124,16 +124,16 @@ export function AnimeShowBatter({
 
   const slashGlow = swingType === 'power' ? '#fde047' : '#ffffff';
 
-  // Relacion real: stance = 673x1158 (helmet ~86% altura -> 258px totales),
-  // swing = 929x826 (helmet es el borde superior -> 222px alto para igualar estatura).
-  const imgW = swinging ? 250 : 149;
-  const imgH = swinging ? 222 : 256;
-  const imgX = swinging ? -86 : -76;
+  // Relacion real: stance = 427x1346 (casco en ~88.7% -> 268px totales = ~238px estatura),
+  // swing = 867x961 (casco en borde superior -> 226px alto por flexión de piernas al hacer swing).
+  const imgW = swinging ? 204 : 85;
+  const imgH = swinging ? 226 : 268;
+  const imgX = swinging ? -54 : -48;
 
   return (
     <g transform={`translate(${batterX}, ${baseY})`}>
       {/* Sombra bajo los spikes dentro de la caja de bateo */}
-      <ellipse cx="0" cy="4" rx="48" ry="10" fill="rgba(4, 10, 20, 0.56)" />
+      <ellipse cx={swinging ? 12 : 4} cy="4" rx={swinging ? 46 : 32} ry="9" fill="rgba(4, 10, 20, 0.56)" />
 
       <g transform={`scale(${mirror}, 1)`}>
         <g className={loading ? 'animate-anime-batter-load' : !swinging ? 'animate-anime-breath' : ''}>
@@ -147,7 +147,7 @@ export function AnimeShowBatter({
           />
           {/* Dorsal sutil del jugador centrado en la espalda */}
           <g
-            transform={`translate(${swinging ? -36 : -6}, ${swinging ? -148 : -162})${
+            transform={`translate(${swinging ? -6 : -4}, ${swinging ? -148 : -158})${
               standsLeft ? ' scale(-1, 1)' : ''
             }`}
           >
@@ -156,7 +156,7 @@ export function AnimeShowBatter({
               y="0"
               textAnchor="middle"
               fill="rgba(255, 255, 255, 0.92)"
-              fontSize="15"
+              fontSize="14"
               fontWeight="900"
               fontFamily="Bebas Neue, sans-serif"
               letterSpacing="1"
@@ -171,7 +171,7 @@ export function AnimeShowBatter({
 
         {/* Arco Luminoso Anime al hacer Swing */}
         {swinging && (
-          <g transform="translate(72, -134)" className="animate-anime-slash-arc" style={{ pointerEvents: 'none' }}>
+          <g transform="translate(98, -142)" className="animate-anime-slash-arc" style={{ pointerEvents: 'none' }}>
             <path
               d="M -42 -42 C 26 -58, 96 -12, 104 38 C 66 -4, 12 -30, -42 -42 Z"
               fill={slashColor}

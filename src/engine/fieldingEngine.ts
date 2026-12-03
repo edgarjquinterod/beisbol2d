@@ -266,6 +266,170 @@ export function getBatterBaseTimesMs(speedRating: number): {
   };
 }
 
+export interface LiveRunnerVisual {
+  id: string;
+  playerNumber: number;
+  fromBase: 'home' | 'first' | 'second' | 'third';
+  pos: Point;
+  isBatter: boolean;
+  scored: boolean;
+}
+
+function interpolateBasePath(points: readonly Point[], progressBases: number): Point {
+  if (points.length === 0) return FIELD_GEOM.HOME;
+  if (points.length === 1) return points[0];
+  const clamped = clamp(progressBases, 0, points.length - 1);
+  const segIdx = Math.min(points.length - 2, Math.floor(clamped));
+  const localT = clamped - segIdx;
+  const a = points[segIdx];
+  const b = points[segIdx + 1];
+  return {
+    x: a.x + (b.x - a.x) * localT,
+    y: a.y + (b.y - a.y) * localT,
+  };
+}
+
+/**
+ * Calcula las posiciones instantáneas en vivo del bateador y de todos los corredores
+ * que ya estaban en base (1B, 2B, 3B) durante la jugada defensiva.
+ */
+export function computeLiveRunners(params: {
+  baseState: GameState;
+  batterId: string;
+  batterNumber: number;
+  batterSpeed: number;
+  elapsedMs: number;
+  isAirBall: boolean;
+  ballLanded: boolean;
+  hangTimeMs: number;
+  expectedCode: OutcomeCode;
+}): LiveRunnerVisual[] {
+  const {
+    baseState,
+    batterId,
+    batterNumber,
+    batterSpeed,
+    elapsedMs,
+    isAirBall,
+    ballLanded,
+    hangTimeMs,
+    expectedCode,
+  } = params;
+
+  const legMs = getBatterBaseTimesMs(batterSpeed).firstMs;
+  const runnerLegMs = Math.round(legMs * 0.96);
+  const isHit = expectedCode === '1B' || expectedCode === '2B' || expectedCode === '3B';
+  const results: LiveRunnerVisual[] = [];
+
+  const thirdRunner = baseState.bases.third;
+  if (thirdRunner) {
+    const path = [FIELD_GEOM.THIRD, FIELD_GEOM.HOME] as const;
+    const isForced = Boolean(baseState.bases.first && baseState.bases.second);
+    let progress = 0;
+    if (isAirBall && !ballLanded && baseState.outs < 2) {
+      progress = 0;
+    } else if (isHit || isForced || baseState.outs >= 2) {
+      const runMs =
+        isAirBall && baseState.outs < 2 ? Math.max(0, elapsedMs - hangTimeMs) : elapsedMs;
+      progress = Math.min(1, runMs / runnerLegMs);
+    } else {
+      progress = Math.min(0.32, elapsedMs / runnerLegMs);
+    }
+    const pos = interpolateBasePath(path, progress);
+    const scored =
+      Math.hypot(pos.x - FIELD_GEOM.HOME.x, pos.y - FIELD_GEOM.HOME.y) <= 2;
+    results.push({
+      id: `3b-${thirdRunner.playerId}`,
+      playerNumber: thirdRunner.playerNumber,
+      fromBase: 'third',
+      pos,
+      isBatter: false,
+      scored,
+    });
+  }
+
+  const secondRunner = baseState.bases.second;
+  if (secondRunner) {
+    const path = [FIELD_GEOM.SECOND, FIELD_GEOM.THIRD, FIELD_GEOM.HOME] as const;
+    const isForced = Boolean(baseState.bases.first);
+    let progress = 0;
+    if (isAirBall && !ballLanded && baseState.outs < 2) {
+      progress = Math.min(0.2, elapsedMs / runnerLegMs);
+    } else if (isHit || isForced || baseState.outs >= 2) {
+      const maxBases = expectedCode === '2B' || expectedCode === '3B' ? 2 : 1;
+      if (isAirBall && baseState.outs < 2) {
+        progress = Math.min(maxBases, 0.2 + Math.max(0, elapsedMs - hangTimeMs) / runnerLegMs);
+      } else {
+        progress = Math.min(maxBases, elapsedMs / runnerLegMs);
+      }
+    } else {
+      progress = Math.min(0.35, elapsedMs / runnerLegMs);
+    }
+    const pos = interpolateBasePath(path, progress);
+    const scored =
+      Math.hypot(pos.x - FIELD_GEOM.HOME.x, pos.y - FIELD_GEOM.HOME.y) <= 2;
+    results.push({
+      id: `2b-${secondRunner.playerId}`,
+      playerNumber: secondRunner.playerNumber,
+      fromBase: 'second',
+      pos,
+      isBatter: false,
+      scored,
+    });
+  }
+
+  const firstRunner = baseState.bases.first;
+  if (firstRunner) {
+    const path = [
+      FIELD_GEOM.FIRST,
+      FIELD_GEOM.SECOND,
+      FIELD_GEOM.THIRD,
+      FIELD_GEOM.HOME,
+    ] as const;
+    let progress = 0;
+    if (isAirBall && !ballLanded && baseState.outs < 2) {
+      progress = Math.min(0.38, elapsedMs / runnerLegMs);
+    } else {
+      const maxBases = expectedCode === '3B' ? 3 : expectedCode === '2B' ? 2 : 1;
+      if (isAirBall && baseState.outs < 2) {
+        progress = Math.min(maxBases, 0.38 + Math.max(0, elapsedMs - hangTimeMs) / runnerLegMs);
+      } else {
+        progress = Math.min(maxBases, elapsedMs / runnerLegMs);
+      }
+    }
+    const pos = interpolateBasePath(path, progress);
+    const scored =
+      Math.hypot(pos.x - FIELD_GEOM.HOME.x, pos.y - FIELD_GEOM.HOME.y) <= 2;
+    results.push({
+      id: `1b-${firstRunner.playerId}`,
+      playerNumber: firstRunner.playerNumber,
+      fromBase: 'first',
+      pos,
+      isBatter: false,
+      scored,
+    });
+  }
+
+  const batterPath = [
+    FIELD_GEOM.HOME,
+    FIELD_GEOM.FIRST,
+    FIELD_GEOM.SECOND,
+    FIELD_GEOM.THIRD,
+  ] as const;
+  const maxBatterBases = expectedCode === '3B' ? 3 : expectedCode === '2B' ? 2 : 1;
+  const batterProgress = Math.min(maxBatterBases, elapsedMs / legMs);
+  results.push({
+    id: `bat-${batterId}`,
+    playerNumber: batterNumber,
+    fromBase: 'home',
+    pos: interpolateBasePath(batterPath, batterProgress),
+    isBatter: true,
+    scored: false,
+  });
+
+  return results;
+}
+
 /**
  * Resuelve determinísticamente el resultado oficial (OutcomeCode) de una jugada fildeada.
  */

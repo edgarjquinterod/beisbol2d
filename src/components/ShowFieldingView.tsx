@@ -4,16 +4,17 @@ import { getTeamById } from '../data/lmpTeams';
 import {
   ALL_FIELDER_ROLES,
   computeBallArcProfile,
+  computeLiveRunners,
   computePortraitCameraX,
   FIELD_GEOM,
   FIELD_INITIAL_POSITIONS,
   getBasePoint,
-  getBatterBaseTimesMs,
   resolveFieldingPlay,
   sampleBallState,
   selectInitialFielder,
   type BaseTarget,
   type LiveFieldingOutcome,
+  type LiveRunnerVisual,
   type PendingFieldingPlay,
 } from '../engine/fieldingEngine';
 import { getCurrentBatter } from '../engine/gameEngine';
@@ -40,39 +41,6 @@ const THROW_SPEED_PX_PER_SEC = 760;
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
-}
-
-function getBatterProgressPoint(
-  elapsedMs: number,
-  speedRating: number,
-  maxBase: 1 | 2 | 3 = 2,
-): Point {
-  const times = getBatterBaseTimesMs(speedRating);
-  const cappedMs =
-    maxBase === 1
-      ? Math.min(elapsedMs, times.firstMs)
-      : maxBase === 2
-        ? Math.min(elapsedMs, times.secondMs)
-        : Math.min(elapsedMs, times.thirdMs);
-  if (cappedMs <= times.firstMs) {
-    const t = clamp(cappedMs / times.firstMs, 0, 1);
-    return {
-      x: FIELD_GEOM.HOME.x + (FIELD_GEOM.FIRST.x - FIELD_GEOM.HOME.x) * t,
-      y: FIELD_GEOM.HOME.y + (FIELD_GEOM.FIRST.y - FIELD_GEOM.HOME.y) * t,
-    };
-  }
-  if (cappedMs <= times.secondMs) {
-    const t = clamp((cappedMs - times.firstMs) / (times.secondMs - times.firstMs), 0, 1);
-    return {
-      x: FIELD_GEOM.FIRST.x + (FIELD_GEOM.SECOND.x - FIELD_GEOM.FIRST.x) * t,
-      y: FIELD_GEOM.FIRST.y + (FIELD_GEOM.SECOND.y - FIELD_GEOM.FIRST.y) * t,
-    };
-  }
-  const t = clamp((cappedMs - times.secondMs) / (times.thirdMs - times.secondMs), 0, 1);
-  return {
-    x: FIELD_GEOM.SECOND.x + (FIELD_GEOM.THIRD.x - FIELD_GEOM.SECOND.x) * t,
-    y: FIELD_GEOM.SECOND.y + (FIELD_GEOM.THIRD.y - FIELD_GEOM.SECOND.y) * t,
-  };
 }
 
 /**
@@ -127,7 +95,19 @@ export function ShowFieldingView({
     visible: true,
     landed: false,
   });
-  const [runnerPos, setRunnerPos] = useState<Point>(FIELD_GEOM.HOME);
+  const [liveRunners, setLiveRunners] = useState<LiveRunnerVisual[]>(() =>
+    computeLiveRunners({
+      baseState,
+      batterId: batter.id,
+      batterNumber: batter.number,
+      batterSpeed,
+      elapsedMs: 0,
+      isAirBall: arcProfile.isAirBall,
+      ballLanded: false,
+      hangTimeMs: arcProfile.hangTimeMs,
+      expectedCode,
+    }),
+  );
   const [isDiving, setIsDiving] = useState(false);
   const [inCatchRadius, setInCatchRadius] = useState(false);
   const [queuedThrow, setQueuedThrow] = useState<BaseTarget | null>(null);
@@ -333,15 +313,26 @@ export function ShowFieldingView({
       lastNow = now;
       const elapsed = now - startTimeRef.current;
 
-      // Actualizar avance visual del bateador-corredor (tope realista por tipo de batazo)
-      const maxRunnerBase: 1 | 2 | 3 =
-        expectedCode === '3B' ? 3 : expectedCode === '2B' ? 2 : 1;
-      setRunnerPos(getBatterProgressPoint(elapsed, batterSpeed, maxRunnerBase));
+      // Actualizar avance en vivo del bateador-corredor y de todos los corredores previos en base
+      const ballAtFrame = sampleBallState(arcProfile, elapsed);
+      setLiveRunners(
+        computeLiveRunners({
+          baseState,
+          batterId: batter.id,
+          batterNumber: batter.number,
+          batterSpeed,
+          elapsedMs: elapsed,
+          isAirBall: arcProfile.isAirBall,
+          ballLanded: stageRef.current !== 'chase' || ballAtFrame.landed,
+          hangTimeMs: arcProfile.hangTimeMs,
+          expectedCode,
+        }),
+      );
 
       let focusX = posRef.current.x;
 
       if (stageRef.current === 'chase') {
-        const ball = sampleBallState(arcProfile, elapsed);
+        const ball = ballAtFrame;
         setBallRender({
           x: ball.x,
           y: ball.y,
@@ -531,6 +522,8 @@ export function ShowFieldingView({
   }, [
     arcProfile,
     baseState,
+    batter.id,
+    batter.number,
     batterSpeed,
     expectedCode,
     soundEnabled,
@@ -706,12 +699,54 @@ export function ShowFieldingView({
       {/* Todos los fildeadores */}
       {ALL_FIELDER_ROLES.map((role) => renderFielderMarker(role))}
 
-      {/* Corredor bateador en vivo */}
-      <g transform={`translate(${runnerPos.x}, ${runnerPos.y})`} style={{ pointerEvents: 'none' }}>
-        <ellipse cx="0" cy="6" rx="10" ry="4" fill="rgba(4,10,20,0.5)" />
-        <circle cx="0" cy="-7" r="7.5" fill={battingTeam.primaryColor} stroke="#070b14" strokeWidth="1.8" />
-        <circle cx="0" cy="-15" r="5" fill={battingTeam.accentColor} stroke="#070b14" strokeWidth="1.5" />
-      </g>
+      {/* Bateador-corredor y todos los corredores previos en vivo */}
+      {liveRunners
+        .filter((r) => !r.scored)
+        .map((r) => (
+          <g
+            key={r.id}
+            transform={`translate(${r.pos.x}, ${r.pos.y})`}
+            style={{ pointerEvents: 'none' }}
+          >
+            <ellipse cx="0" cy="6" rx="10" ry="4" fill="rgba(4,10,20,0.52)" />
+            <circle
+              cx="0"
+              cy="-9"
+              r="12"
+              fill="rgba(251, 191, 36, 0.16)"
+              stroke="#fef08a"
+              strokeWidth="1.4"
+            />
+            <circle
+              cx="0"
+              cy="-7"
+              r="7.5"
+              fill={battingTeam.primaryColor}
+              stroke="#070b14"
+              strokeWidth="1.8"
+            />
+            <circle
+              cx="0"
+              cy="-15"
+              r="5"
+              fill={battingTeam.accentColor}
+              stroke="#070b14"
+              strokeWidth="1.5"
+            />
+            <text
+              x="0"
+              y="17"
+              textAnchor="middle"
+              fill="#fef08a"
+              fontSize="9.5"
+              fontWeight="900"
+              stroke="#070b14"
+              strokeWidth="0.6"
+            >
+              #{r.playerNumber}
+            </text>
+          </g>
+        ))}
 
       {/* Pelota animada con sombra proyectada sobre el césped */}
       {ballRender.visible && (
