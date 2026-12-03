@@ -75,6 +75,22 @@ export function getBasePoint(base: BaseTarget): Point {
   return FIELD_GEOM.HOME;
 }
 
+export function clampFieldCoord(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+/**
+ * Calcula la coordenada X de origen para la cámara vertical en modo portrait (540x720)
+ * manteniendo el foco centrado y acotado dentro del lienzo 1200x720 del estadio.
+ */
+export function computePortraitCameraX(
+  focusX: number,
+  camWidth = 540,
+  fieldWidth = 1200,
+): number {
+  return clampFieldCoord(focusX - camWidth / 2, 0, Math.max(0, fieldWidth - camWidth));
+}
+
 /**
  * Mapea un aterrizaje de showEngine (672 - radius) a coordenadas reales sobre el estadio aéreo 1200x720.
  */

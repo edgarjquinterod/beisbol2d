@@ -105,7 +105,7 @@ export function AnimeShowBatter({
   swingType,
   baseY = 532,
 }: AnimeBatterProps) {
-  const batterX = standsLeft ? 674 : 326;
+  const batterX = standsLeft ? 648 : 352;
   const mirror = standsLeft ? -1 : 1;
   const swinging = phase === 'swing';
   const loading = phase === 'load';
@@ -128,7 +128,7 @@ export function AnimeShowBatter({
   // swing = 929x826 (helmet es el borde superior -> 222px alto para igualar estatura).
   const imgW = swinging ? 250 : 149;
   const imgH = swinging ? 222 : 256;
-  const imgX = swinging ? -92 : -82;
+  const imgX = swinging ? -86 : -76;
 
   return (
     <g transform={`translate(${batterX}, ${baseY})`}>

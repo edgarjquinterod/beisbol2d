@@ -3,6 +3,7 @@ import { getTeamById } from '../../data/lmpTeams';
 import { createGame } from '../gameEngine';
 import {
   computeBallArcProfile,
+  computePortraitCameraX,
   FIELD_GEOM,
   resolveFieldingPlay,
   sampleBallState,
@@ -132,5 +133,11 @@ describe('Motor de fildeo en tiempo real (fieldingEngine)', () => {
       batterSpeedRating: 82,
     });
     expect(['1B', '2B', '3B']).toContain(hit.code);
+  });
+
+  it('calcula y acota el paneo horizontal de cámara portrait dentro del campo 1200x720', () => {
+    expect(computePortraitCameraX(600)).toBe(330);
+    expect(computePortraitCameraX(100)).toBe(0);
+    expect(computePortraitCameraX(1100)).toBe(660);
   });
 });

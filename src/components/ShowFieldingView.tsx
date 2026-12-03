@@ -4,6 +4,7 @@ import { getTeamById } from '../data/lmpTeams';
 import {
   ALL_FIELDER_ROLES,
   computeBallArcProfile,
+  computePortraitCameraX,
   FIELD_GEOM,
   FIELD_INITIAL_POSITIONS,
   getBasePoint,
@@ -130,6 +131,7 @@ export function ShowFieldingView({
   const [isDiving, setIsDiving] = useState(false);
   const [inCatchRadius, setInCatchRadius] = useState(false);
   const [queuedThrow, setQueuedThrow] = useState<BaseTarget | null>(null);
+  const [portraitCamX, setPortraitCamX] = useState<number>(330);
   const [bannerMsg, setBannerMsg] = useState<string | null>(
     userIsFielding
       ? autoChaseFielder
@@ -146,6 +148,7 @@ export function ShowFieldingView({
   const pointerTargetRef = useRef<Point | null>(null);
   const lastPointerTypeRef = useRef<string>('mouse');
   const queuedThrowRef = useRef<BaseTarget | null>(null);
+  const portraitCamXRef = useRef<number>(330);
   const keysRef = useRef<Set<string>>(new Set());
   const gamepadVecRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const diveUntilRef = useRef<number>(0);
@@ -335,6 +338,8 @@ export function ShowFieldingView({
         expectedCode === '3B' ? 3 : expectedCode === '2B' ? 2 : 1;
       setRunnerPos(getBatterProgressPoint(elapsed, batterSpeed, maxRunnerBase));
 
+      let focusX = posRef.current.x;
+
       if (stageRef.current === 'chase') {
         const ball = sampleBallState(arcProfile, elapsed);
         setBallRender({
@@ -421,6 +426,7 @@ export function ShowFieldingView({
         };
         posRef.current = nextPos;
         setActivePos(nextPos);
+        focusX = ball.x * 0.65 + nextPos.x * 0.35;
 
         const catchRadius = divingNow ? 40 : 28;
         const distToBall = Math.hypot(ball.x - nextPos.x, ball.y - nextPos.y);
@@ -478,6 +484,8 @@ export function ShowFieldingView({
             }, isResponsiveFielding ? 3200 : 2600);
           }
         }
+      } else if (stageRef.current === 'holding') {
+        focusX = posRef.current.x * 0.65 + 600 * 0.35;
       } else if (stageRef.current === 'throwing' && throwStateRef.current) {
         const th = throwStateRef.current;
         const t = clamp((now - th.startMs) / th.durationMs, 0, 1);
@@ -485,6 +493,7 @@ export function ShowFieldingView({
         const by = th.from.y + (th.to.y - th.from.y) * t;
         const bz = Math.sin(t * Math.PI) * 32;
         setBallRender({ x: bx, y: by, z: bz, visible: true, landed: false });
+        focusX = bx;
 
         if (t >= 1) {
           playMittPopSound(soundEnabled, true);
@@ -505,6 +514,13 @@ export function ShowFieldingView({
         }
       }
 
+      if (isPortrait) {
+        const targetCamX = computePortraitCameraX(focusX);
+        const alpha = Math.min(1, dt * 6.5);
+        portraitCamXRef.current += (targetCamX - portraitCamXRef.current) * alpha;
+        setPortraitCamX(portraitCamXRef.current);
+      }
+
       if (stageRef.current !== 'done') {
         rafId = requestAnimationFrame(step);
       }
@@ -521,6 +537,7 @@ export function ShowFieldingView({
     userIsFielding,
     autoChaseFielder,
     isResponsiveFielding,
+    isPortrait,
     smartDefaultBase,
     executeThrow,
     finishWithOutcome,
@@ -643,8 +660,8 @@ export function ShowFieldingView({
 
   const fieldSvg = (
     <svg
-      viewBox={isPortrait ? '70 90 1060 610' : '0 0 1200 720'}
-      preserveAspectRatio={isResponsiveFielding ? 'xMidYMid meet' : 'xMidYMid slice'}
+      viewBox={isPortrait ? `${portraitCamX.toFixed(1)} 0 540 720` : '0 0 1200 720'}
+      preserveAspectRatio="xMidYMid slice"
       onPointerDown={handleSvgPointerDown}
       onPointerMove={handleSvgPointerMove}
       onPointerUp={handleSvgPointerUpOrCancel}

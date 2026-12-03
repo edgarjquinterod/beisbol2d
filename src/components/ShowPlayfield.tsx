@@ -912,7 +912,7 @@ export function ShowPlayfield({
     );
   };
 
-  const svgViewBox = isPortrait ? '220 90 560 470' : '0 0 1000 560';
+  const svgViewBox = isPortrait ? '150 -100 700 740' : '0 0 1000 560';
   const showShortHints = isPortrait || isTouchCoarse;
 
   const scorebugInner = (
@@ -1328,6 +1328,14 @@ export function ShowPlayfield({
       }`}
     >
         <defs>
+          <linearGradient id="portraitSkyExt" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#040a16" />
+            <stop offset="100%" stopColor="#071428" />
+          </linearGradient>
+          <linearGradient id="portraitDirtExt" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#7c4121" />
+            <stop offset="100%" stopColor="#4a2511" />
+          </linearGradient>
           <radialGradient id="animeVignette" cx="50%" cy="55%" r="72%">
             <stop offset="65%" stopColor="rgba(4,9,20,0)" />
             <stop offset="100%" stopColor="rgba(4,9,20,0.48)" />
@@ -1344,6 +1352,10 @@ export function ShowPlayfield({
           </radialGradient>
         </defs>
 
+        {/* Extensiones continuas superior/inferior para encuadre portrait sin bordes duros */}
+        <rect x="0" y="-180" width="1000" height="220" fill="url(#portraitSkyExt)" />
+        <rect x="0" y="545" width="1000" height="200" fill="url(#portraitDirtExt)" />
+
         {/* Ilustración de estadio nocturno anime generada a medida */}
         <image
           href="/art/anime-stadium-plate.png"
@@ -1353,7 +1365,7 @@ export function ShowPlayfield({
           height="560"
           preserveAspectRatio="xMidYMid slice"
         />
-        <rect x="0" y="0" width="1000" height="560" fill="url(#animeVignette)" />
+        <rect x="0" y="-180" width="1000" height="920" fill="url(#animeVignette)" />
 
         {/* Letrero del estadio integrado en el batter's eye */}
         <g style={{ pointerEvents: 'none' }}>

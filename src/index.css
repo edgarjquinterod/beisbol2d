@@ -600,10 +600,10 @@
 
 @keyframes anime-batter-load {
   0% {
-    transform: translateX(0px) rotate(0deg);
+    transform: translateY(0px) scaleY(1);
   }
   100% {
-    transform: translateX(-5px) rotate(-6deg);
+    transform: translateY(2px) scaleY(0.982);
   }
 }
 
