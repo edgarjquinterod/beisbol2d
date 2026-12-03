@@ -6,6 +6,7 @@
 | :--- | :--- | :--- | :--- |
 | `1.0.0` | `2026-11-26` | The Designer | Definición inicial de paleta, tipografía y layout de estadio. |
 | `2.0.0` | `2026-11-27` | The Designer | Unificación estricta de tokens CSS, SVG `meet` sin recortes, overlays integrados al SVG, contraste dinámico en clubes LMP, banner apilado y accesibilidad móvil/teclado. |
+| `2.1.0` | `2026-12-03` | The Designer / Antigravity | Modo Portrait Responsivo Móvil: encuadres SVG dedicados en `ShowPlayfield` (`220 90 560 470`) y `ShowFieldingView` (`70 90 1060 610`), deck táctil inferior sin latencia, drawer tipo bottom-sheet, pizarra separada en Clásico 2d6, `100dvh` + safe areas y mapeo de puntero por `getScreenCTM()`. |
 
 ## 1. Dirección Estética / Punto de Vista
 - **Concepto:** *Estadio Nocturno LMP — Broadcast Artesanal*. Se elimina la estética genérica de múltiples tarjetas oscuras para sostener una única vista inmersiva de estadio nocturno bajo reflectores, con pizarra monumental tipo box score, gradas con afición animada, césped franjeado y acabados cálidos en oro/ámbar sobre azul marino profundo.
@@ -35,7 +36,11 @@ Tokens centralizados en `src/index.css` bajo `:root` y `@theme`:
 - **Contraste en colores de franquicia:** `getContrastTextColor(bgHex)` calcula la luminancia relativa WCAG 2.2 para seleccionar `#09111e` o `#ffffff` garantizando `>= 4.5:1` en los 10 clubes LMP.
 
 ## 4. Escala Espacial y Layout
-- **Lienzo responsivo (`viewBox="0 0 1200 720"`, `preserveAspectRatio="xMidYMid meet"`):** En escritorio ocupa `calc(100vh - 56px)` sin recortar el home plate ni las gradas; en móvil/tableta (`h-[54vh] min-h-[360px]`) deja visibles el ticker y los dados en el primer pantallazo.
+- **Lienzo responsivo (`viewBox="0 0 1200 720"`, `preserveAspectRatio="xMidYMid meet"`):** En escritorio ocupa `calc(100dvh - 56px)` sin recortar el home plate ni las gradas; en móvil vertical (`< 1024px`) la pizarra se separa arriba del diamante (`max-h-[44dvh]`) dejando visibles el ticker y los dados sin solapamientos.
+- **Modo Portrait Móvil (`useViewportMode`):**
+  - *MLB The Show 2.5D (`ShowPlayfield`):* Cabecera en una sola fila + scorebug superior fijo + escenario SVG centrado en `viewBox="220 90 560 470"` + deck ergonómico inferior (`pb-safe`) con selector de 4 pitcheos/swings y disparo sin latencia (`onPointerDown`). El arrastre táctil del PCI/objetivo aplica un desplazamiento vertical (`-24` unidades SVG) y usa `getScreenCTM().inverse()` (`clientToSvgPoint`) para mapear con exactitud sobre `slice`.
+  - *Fildeo en Vivo (`ShowFieldingView`):* Encuadre aéreo `viewBox="70 90 1060 610"` (`meet`) con los 7 fildeadores y bases visibles, persecución por toque/arrastre y barra inferior para lance o tiro rápido a `1B/2B/3B/HOME`.
+  - *Drawer tipo Bottom-Sheet:* En `< 1024px`, Tabla 21, Crónica y Lineup emergen desde abajo con backdrop interactivo y altura máxima `80dvh`.
 - **Agrupación limpia:** Menús de opciones, líderes y calendarios usan listas con `divide-y` dentro de un contenedor único evitando tarjetas anidadas.
 - **Zonas seguras:** Pizarra + banner apilados arriba-centro; lineup a la izquierda en escritorio o drawer en móvil; ticker abajo-izquierda (`aria-live="polite"`); dados abajo-derecha; drawer derecho bajo demanda.
 

@@ -81,13 +81,13 @@ export function AnimeCutIn({ event }: AnimeCutInProps) {
           ))}
         </svg>
 
-        <div className="relative flex items-center justify-center gap-3 px-6">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-slate-950/65">
+        <div className="relative flex items-center justify-center gap-2.5 px-3 sm:gap-3 sm:px-6">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-slate-950/65 sm:h-11 sm:w-11">
             {badgeIcon}
           </div>
-          <div className="text-center">
+          <div className="min-w-0 text-center">
             <div
-              className="font-display text-3xl leading-none tracking-[0.08em] text-white sm:text-4xl"
+              className="font-display text-2xl leading-none tracking-[0.06em] text-white sm:text-4xl sm:tracking-[0.08em]"
               style={{
                 textShadow: `0 3px 0 #070b14, 0 0 18px ${ringColor}aa`,
               }}
@@ -95,7 +95,7 @@ export function AnimeCutIn({ event }: AnimeCutInProps) {
               {event.label}
             </div>
             {event.sublabel && (
-              <div className="font-mono-stats mt-1 text-xs font-extrabold tracking-widest text-amber-200 uppercase">
+              <div className="font-mono-stats mt-1 truncate text-[11px] font-extrabold tracking-wider text-amber-200 uppercase sm:text-xs sm:tracking-widest">
                 {event.sublabel}
               </div>
             )}

@@ -115,8 +115,8 @@ export function MainMenu({
   /* -------------------- VISTA 1: MENÚ PRINCIPAL -------------------- */
   if (view === 'arcade') {
     return (
-      <div className="mx-auto flex min-h-[calc(100vh-58px)] max-w-2xl flex-col items-center justify-center px-4 py-8">
-        <div className="w-full rounded-3xl border border-amber-400/25 bg-[var(--bg-surface)] p-6 text-center shadow-2xl sm:p-9">
+      <div className="mx-auto flex min-h-[calc(100dvh-52px)] max-w-2xl flex-col items-center justify-center px-3 py-4 sm:px-4 sm:py-8">
+        <div className="w-full rounded-3xl border border-amber-400/25 bg-[var(--bg-surface)] p-4 text-center shadow-2xl sm:p-9">
           <h1 className="font-display text-5xl tracking-wider text-white sm:text-6xl">
             TABLERO BÉISBOL <span className="text-amber-400">LMP</span>
           </h1>
@@ -221,8 +221,8 @@ export function MainMenu({
   /* -------------------- EXHIBICIÓN PASO 1: MODALIDAD Y ENTRADAS -------------------- */
   if (view === 'exhibition-step1') {
     return (
-      <div className="mx-auto flex min-h-[calc(100vh-58px)] max-w-xl flex-col justify-center px-4 py-8">
-        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-6 shadow-2xl">
+      <div className="mx-auto flex min-h-[calc(100dvh-52px)] max-w-xl flex-col justify-center px-3 py-4 sm:px-4 sm:py-8">
+        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-6">
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
@@ -346,8 +346,8 @@ export function MainMenu({
   /* -------------------- EXHIBICIÓN PASO 2: ELEGIR EQUIPOS Y ABRIDORES -------------------- */
   if (view === 'exhibition-step2') {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-6">
-        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-5 shadow-2xl sm:p-6">
+      <div className="mx-auto max-w-4xl px-3 py-4 sm:px-4 sm:py-6">
+        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-6">
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
@@ -381,7 +381,7 @@ export function MainMenu({
               </div>
 
               {mode === 'ai' && (
-                <div className="flex items-center justify-center gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-2">
                   <span className="text-xs font-bold text-slate-300">Tú juegas como:</span>
                   <button
                     type="button"
@@ -411,12 +411,12 @@ export function MainMenu({
 
             {/* Selección de abridor */}
             <div className="grid grid-cols-1 gap-2 border-t border-slate-800 pt-3 sm:grid-cols-2">
-              <label className="flex items-center justify-between gap-2 text-xs text-slate-300">
+              <label className="flex flex-col items-stretch gap-1 text-xs text-slate-300 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
                 <span className="font-bold text-sky-300">Abridor {awayTeam.shortName}:</span>
                 <select
                   value={awayPitcherIdx}
                   onChange={(e) => setAwayPitcherIdx(Number(e.target.value))}
-                  className="rounded-lg border border-slate-700 bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-white"
+                  className="w-full rounded-lg border border-slate-700 bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-white sm:w-auto sm:py-1"
                 >
                   {awayTeam.pitchers.map((p, idx) => (
                     <option key={p.id} value={idx}>
@@ -426,12 +426,12 @@ export function MainMenu({
                 </select>
               </label>
 
-              <label className="flex items-center justify-between gap-2 text-xs text-slate-300">
+              <label className="flex flex-col items-stretch gap-1 text-xs text-slate-300 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
                 <span className="font-bold text-amber-300">Abridor {homeTeam.shortName}:</span>
                 <select
                   value={homePitcherIdx}
                   onChange={(e) => setHomePitcherIdx(Number(e.target.value))}
-                  className="rounded-lg border border-slate-700 bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-semibold text-white"
+                  className="w-full rounded-lg border border-slate-700 bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-semibold text-white sm:w-auto sm:py-1"
                 >
                   {homeTeam.pitchers.map((p, idx) => (
                     <option key={p.id} value={idx}>
@@ -524,8 +524,8 @@ export function MainMenu({
   /* -------------------- TEMPORADA: CONTINUAR O NUEVA -------------------- */
   if (view === 'season-choice' && existingSeason && existingUserTeam && existingUserStanding) {
     return (
-      <div className="mx-auto flex min-h-[calc(100vh-58px)] max-w-lg flex-col justify-center px-4 py-8">
-        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-6 shadow-2xl">
+      <div className="mx-auto flex min-h-[calc(100dvh-52px)] max-w-lg flex-col justify-center px-3 py-4 sm:px-4 sm:py-8">
+        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-6">
           <button
             type="button"
             onClick={() => setView('arcade')}
@@ -583,8 +583,8 @@ export function MainMenu({
   /* -------------------- TEMPORADA PASO 1: ELEGIR FRANQUICIA -------------------- */
   if (view === 'season-step1') {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-6">
-        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-5 shadow-2xl sm:p-6">
+      <div className="mx-auto max-w-4xl px-3 py-4 sm:px-4 sm:py-6">
+        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-6">
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
@@ -640,8 +640,8 @@ export function MainMenu({
   /* -------------------- TEMPORADA PASO 2: FORMATO -------------------- */
   if (view === 'season-step2') {
     return (
-      <div className="mx-auto flex min-h-[calc(100vh-58px)] max-w-xl flex-col justify-center px-4 py-8">
-        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-6 shadow-2xl">
+      <div className="mx-auto flex min-h-[calc(100dvh-52px)] max-w-xl flex-col justify-center px-3 py-4 sm:px-4 sm:py-8">
+        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-6">
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
@@ -779,8 +779,8 @@ export function MainMenu({
   /* -------------------- VISTA OPCIONES (SIN TARJETAS ANIDADAS) -------------------- */
   if (view === 'options') {
     return (
-      <div className="mx-auto flex min-h-[calc(100vh-58px)] max-w-2xl flex-col justify-center px-4 py-8">
-        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-6 shadow-2xl">
+      <div className="mx-auto flex min-h-[calc(100dvh-52px)] max-w-2xl flex-col justify-center px-3 py-4 sm:px-4 sm:py-8">
+        <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-6">
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
@@ -799,9 +799,9 @@ export function MainMenu({
           <div className="mt-4 divide-y divide-slate-800/80 rounded-2xl border border-slate-800 bg-[var(--bg-base)]/75">
             {/* Música de Órgano */}
             <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 <Music className="h-5 w-5 shrink-0 text-emerald-300" />
-                <div>
+                <div className="min-w-0">
                   <div className="text-sm font-bold text-white">Música de Órgano LMP</div>
                   <div className="text-xs text-slate-300">
                     Melodías clásicas de estadio entre turnos y entradas
@@ -811,7 +811,7 @@ export function MainMenu({
               <button
                 type="button"
                 onClick={onToggleMusic}
-                className={`cursor-pointer rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${
+                className={`shrink-0 cursor-pointer rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${
                   musicEnabled
                     ? 'bg-emerald-400 text-slate-950'
                     : 'border border-slate-700 bg-slate-800 text-slate-200'
@@ -823,13 +823,13 @@ export function MainMenu({
 
             {/* Efectos y Afición */}
             <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 {soundEnabled ? (
                   <Volume2 className="h-5 w-5 shrink-0 text-amber-300" />
                 ) : (
                   <VolumeX className="h-5 w-5 shrink-0 text-slate-400" />
                 )}
-                <div>
+                <div className="min-w-0">
                   <div className="text-sm font-bold text-white">Efectos de Estadio y Afición</div>
                   <div className="text-xs text-slate-300">
                     Sonido de dados, batazos, ponches y rugido de las gradas
@@ -839,7 +839,7 @@ export function MainMenu({
               <button
                 type="button"
                 onClick={onToggleSound}
-                className={`cursor-pointer rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${
+                className={`shrink-0 cursor-pointer rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${
                   soundEnabled
                     ? 'bg-amber-400 text-slate-950'
                     : 'border border-slate-700 bg-slate-800 text-slate-200'
@@ -851,9 +851,9 @@ export function MainMenu({
 
             {/* Pregones de Vendedores */}
             <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 <Megaphone className="h-5 w-5 shrink-0 text-sky-300" />
-                <div>
+                <div className="min-w-0">
                   <div className="text-sm font-bold text-white">Pregones de Vendedores</div>
                   <div className="text-xs text-slate-300">
                     Avisos ambientales de hot dogs, soda y botanas en las gradas
@@ -863,7 +863,7 @@ export function MainMenu({
               <button
                 type="button"
                 onClick={onToggleVendors}
-                className={`cursor-pointer rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${
+                className={`shrink-0 cursor-pointer rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${
                   vendorsEnabled
                     ? 'bg-sky-400 text-slate-950'
                     : 'border border-slate-700 bg-slate-800 text-slate-200'
@@ -874,14 +874,14 @@ export function MainMenu({
             </div>
 
             {/* Velocidad de IA */}
-            <div className="flex items-center justify-between gap-3 px-4 py-3.5">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+              <div className="min-w-0 flex-1">
                 <div className="text-sm font-bold text-white">Ritmo de Turnos de la IA</div>
                 <div className="text-xs text-slate-300">
                   Velocidad al tirar dados cuando batea la computadora
                 </div>
               </div>
-              <div className="flex gap-1 rounded-xl border border-slate-700 bg-[var(--bg-surface)] p-0.5">
+              <div className="flex shrink-0 gap-1 rounded-xl border border-slate-700 bg-[var(--bg-surface)] p-0.5">
                 <button
                   type="button"
                   onClick={() => onChangeAiSpeed('normal')}
@@ -905,14 +905,15 @@ export function MainMenu({
 
             {/* Tabla 21 de referencia rápida */}
             <div className="px-4 py-3.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm font-bold text-white">
-                  <Table2 className="h-4 w-4 text-amber-300" /> Tabla Oficial (21 Combinaciones)
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2 text-sm font-bold text-white">
+                  <Table2 className="h-4 w-4 shrink-0 text-amber-300" />
+                  <span className="truncate">Tabla Oficial (21 Combinaciones)</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowDiceRef((v) => !v)}
-                  className="cursor-pointer rounded-lg border border-slate-700 bg-[var(--bg-surface)] px-3 py-1 text-xs font-bold text-amber-200 hover:bg-slate-800"
+                  className="shrink-0 cursor-pointer rounded-lg border border-slate-700 bg-[var(--bg-surface)] px-3 py-1 text-xs font-bold text-amber-200 hover:bg-slate-800"
                 >
                   {showDiceRef ? 'Ocultar' : 'Ver Tabla'}
                 </button>
@@ -925,8 +926,8 @@ export function MainMenu({
             </div>
 
             {/* Borrar datos guardados */}
-            <div className="flex items-center justify-between gap-3 bg-rose-950/20 px-4 py-3.5">
-              <div>
+            <div className="flex flex-wrap items-center justify-between gap-3 bg-rose-950/20 px-4 py-3.5">
+              <div className="min-w-0 flex-1">
                 <div className="text-sm font-bold text-rose-200">Datos Locales Guardados</div>
                 <div className="text-xs text-slate-300">
                   Borra el partido pausado y la temporada en curso
@@ -936,12 +937,12 @@ export function MainMenu({
                 <button
                   type="button"
                   onClick={() => setConfirmClear(true)}
-                  className="flex cursor-pointer items-center gap-1 rounded-xl border border-rose-500/40 bg-rose-950/50 px-3 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-900/60"
+                  className="flex shrink-0 cursor-pointer items-center gap-1 rounded-xl border border-rose-500/40 bg-rose-950/50 px-3 py-1.5 text-xs font-bold text-rose-200 hover:bg-rose-900/60"
                 >
                   <Trash2 className="h-3.5 w-3.5" /> Reiniciar Datos
                 </button>
               ) : (
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setConfirmClear(false)}
@@ -970,8 +971,8 @@ export function MainMenu({
 
   /* -------------------- VISTA REGLAS Y TABLA 21 -------------------- */
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
-      <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-6 shadow-2xl">
+    <div className="mx-auto max-w-3xl px-3 py-4 sm:px-4 sm:py-6">
+      <div className="rounded-3xl border border-slate-800 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-6">
         <div className="mb-4 flex items-center justify-between">
           <button
             type="button"

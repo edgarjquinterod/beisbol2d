@@ -40,17 +40,17 @@ export function BullpenModal({ game, side, onSelectPitcher, onClose }: BullpenMo
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-slate-700 bg-[var(--bg-surface)] p-5 shadow-2xl"
+        className="max-h-[88dvh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-700 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-5"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between border-b border-slate-800 pb-3">
-          <div className="flex items-center gap-2.5">
+        <div className="mb-4 flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
             <TeamBadge team={team} size="sm" />
-            <div>
+            <div className="min-w-0">
               <h2 id="bullpen-title" className="font-display text-2xl text-sky-300">
                 Bullpen — {team.shortName}
               </h2>
-              <p className="text-xs text-slate-300">
+              <p className="truncate text-xs text-slate-300">
                 En la loma: #{currentPitcher.number} {currentPitcher.name} ({pitches} envíos • {stamina}% energía)
               </p>
             </div>
@@ -59,7 +59,7 @@ export function BullpenModal({ game, side, onSelectPitcher, onClose }: BullpenMo
             type="button"
             onClick={onClose}
             aria-label="Cerrar Bullpen"
-            className="cursor-pointer rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white"
+            className="shrink-0 cursor-pointer rounded-lg border border-slate-700 p-1.5 text-slate-300 hover:bg-slate-800 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -79,8 +79,8 @@ export function BullpenModal({ game, side, onSelectPitcher, onClose }: BullpenMo
                   key={p.id}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-slate-700/80 bg-[var(--bg-base)]/80 p-3"
                 >
-                  <div>
-                    <div className="text-sm font-bold text-white">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-bold text-white">
                       #{p.number} {p.name}{' '}
                       <span className="text-xs font-normal text-sky-300">
                         ({p.throws === 'L' ? 'Zurdo' : 'Derecho'})

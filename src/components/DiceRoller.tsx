@@ -100,7 +100,7 @@ export function DiceRoller({
     <div
       className={`rounded-2xl border shadow-2xl ${
         compact
-          ? 'border-amber-400/35 bg-[var(--bg-surface)]/92 p-3 backdrop-blur-md'
+          ? 'border-amber-400/35 bg-[var(--bg-surface)]/92 p-2.5 backdrop-blur-md sm:p-3'
           : 'border-amber-400/25 bg-[var(--bg-surface)] p-3.5'
       }`}
     >
@@ -229,16 +229,23 @@ export function DiceRoller({
                 type="button"
                 onClick={onRoll}
                 disabled={isRolling}
-                className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-400 font-extrabold text-slate-950 shadow-lg transition hover:bg-amber-300 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 ${
+                className={`flex min-h-[46px] flex-1 cursor-pointer touch-manipulation items-center justify-center gap-2 rounded-xl bg-amber-400 font-extrabold text-slate-950 shadow-lg transition hover:bg-amber-300 active:scale-[0.98] disabled:cursor-wait disabled:opacity-60 ${
                   compact ? 'px-3.5 py-2.5 text-sm' : 'px-4 py-2.5 text-sm'
                 }`}
               >
                 <Dices className="h-4 w-4" />
-                {isRolling ? 'Lanzando...' : 'Lanzar Dados (Espacio)'}
+                {isRolling ? (
+                  'Lanzando...'
+                ) : (
+                  <>
+                    Lanzar Dados
+                    <span className="hidden lg:inline"> (Espacio)</span>
+                  </>
+                )}
               </button>
             ) : (
               <>
-                <div className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-sky-400/30 bg-sky-950/60 px-3 py-2.5 text-xs font-bold text-sky-200">
+                <div className="flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-xl border border-sky-400/30 bg-sky-950/60 px-3 py-2.5 text-xs font-bold text-sky-200">
                   <Dices className="h-4 w-4 motion-safe:animate-spin" />
                   Bateando {battingTeam.shortName}...
                 </div>
@@ -246,7 +253,7 @@ export function DiceRoller({
                   type="button"
                   onClick={onSimulateHalfInning}
                   disabled={isRolling}
-                  className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25 disabled:cursor-wait disabled:opacity-60"
+                  className="flex min-h-[46px] cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-xl border border-amber-400/40 bg-amber-500/15 px-3 py-2.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/25 disabled:cursor-wait disabled:opacity-60"
                 >
                   <SkipForward className="h-3.5 w-3.5" />
                   Simular Entrada

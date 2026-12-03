@@ -367,13 +367,14 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
   };
 
   return (
-    <div className="relative flex h-[54vh] min-h-[360px] w-full items-center justify-center overflow-hidden bg-[var(--bg-base)] sm:h-[60vh] lg:h-[calc(100vh-56px)]">
+    <div className="relative flex w-full flex-col bg-[var(--bg-base)] lg:h-[calc(100dvh-56px)] lg:items-center lg:justify-center lg:overflow-hidden">
       {/* Estadio 2D Proporcionado 1200x720 */}
-      <svg
-        viewBox={`0 0 ${STADIUM_VIEWBOX.width} ${STADIUM_VIEWBOX.height}`}
-        preserveAspectRatio="xMidYMid meet"
-        className="h-full w-full select-none"
-      >
+      <div className="relative order-2 flex aspect-[1200/720] max-h-[44dvh] w-full items-center justify-center overflow-hidden sm:max-h-[52dvh] lg:order-none lg:aspect-auto lg:h-full lg:max-h-none">
+        <svg
+          viewBox={`0 0 ${STADIUM_VIEWBOX.width} ${STADIUM_VIEWBOX.height}`}
+          preserveAspectRatio="xMidYMid meet"
+          className="h-full w-full select-none"
+        >
         <defs>
           <linearGradient id="skyNightGrad" x1="0%" y1="0%" x2="0%" y2="100%">
             <stop offset="0%" stopColor="#030812" />
@@ -1061,10 +1062,23 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
         )}
       </svg>
 
+        {/* Pregón visual del vendedor de estadio sobre las gradas */}
+        {vendorShout && (
+          <div
+            key={`vendor-${vendorShout.id}`}
+            className={`animate-runner-pop pointer-events-none absolute top-2 z-20 rounded-xl border border-amber-300/70 bg-amber-400/95 px-2.5 py-1 text-xs font-extrabold text-slate-950 shadow-xl sm:top-[148px] ${
+              vendorShout.side === 'left' ? 'left-[10%] sm:left-[18%]' : 'right-[6%] sm:right-[8%]'
+            }`}
+          >
+            {vendorShout.text}
+          </div>
+        )}
+      </div>
+
       {/* Pizarra Monumental + Banner de Resultado apilados sin solapamiento */}
-      <div className="pointer-events-none absolute top-2 left-1/2 z-20 flex max-w-[96vw] -translate-x-1/2 flex-col items-center gap-1.5">
-        <div className="pointer-events-auto max-w-full overflow-x-auto rounded-2xl border-2 border-amber-400/50 bg-[var(--bg-surface)]/95 px-3 py-2 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-md">
-          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/80 pb-1">
+      <div className="order-1 z-20 flex w-full flex-col items-center gap-1 px-2 pt-2 lg:pointer-events-none lg:order-none lg:absolute lg:top-2 lg:left-1/2 lg:w-auto lg:max-w-[96vw] lg:-translate-x-1/2 lg:gap-1.5 lg:p-0">
+        <div className="pointer-events-auto w-full max-w-full overflow-x-auto rounded-2xl border-2 border-amber-400/50 bg-[var(--bg-surface)]/95 px-2.5 py-1.5 shadow-[0_14px_40px_rgba(0,0,0,0.75)] backdrop-blur-md sm:px-3 sm:py-2 lg:w-auto">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/80 pb-1 sm:mb-1.5 sm:gap-3">
             <div className="flex items-center gap-2">
               <span className="font-display text-sm tracking-widest text-amber-300 sm:text-base">
                 {homeTeam.stadium}
@@ -1104,28 +1118,28 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
             </div>
           </div>
 
-          <table className="font-mono-stats text-center text-xs">
+          <table className="font-mono-stats w-full text-center text-xs lg:w-auto">
             <thead>
               <tr className="text-[11px] text-slate-300">
-                <th className="pr-3 text-left font-sans font-bold tracking-wider">EQUIPO</th>
+                <th className="pr-2.5 text-left font-sans font-bold tracking-wider sm:pr-3">EQUIPO</th>
                 {Array.from({ length: displayInnings }, (_, i) => i + 1).map((inn) => (
                   <th
                     key={inn}
-                    className={`w-6 py-0.5 ${
+                    className={`w-5 py-0.5 sm:w-6 ${
                       !game.isFinished && game.inning === inn ? 'font-bold text-amber-300' : ''
                     }`}
                   >
                     {inn}
                   </th>
                 ))}
-                <th className="border-l border-slate-700 pl-2.5 text-amber-300">C</th>
-                <th className="pl-2 text-emerald-300">H</th>
-                <th className="pl-2 text-slate-300">E</th>
+                <th className="border-l border-slate-700 pl-2 text-amber-300 sm:pl-2.5">C</th>
+                <th className="pl-1.5 text-emerald-300 sm:pl-2">H</th>
+                <th className="pl-1.5 text-slate-300 sm:pl-2">E</th>
               </tr>
             </thead>
             <tbody>
               <tr className="border-t border-slate-800/80">
-                <td className="py-1 pr-3 text-left font-sans">
+                <td className="py-1 pr-2.5 text-left font-sans sm:pr-3">
                   <div className="flex items-center gap-1.5">
                     <TeamBadge team={awayTeam} size="xs" />
                     <span className="font-display text-base leading-none text-white">
@@ -1152,14 +1166,14 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
                     </td>
                   );
                 })}
-                <td className="border-l border-slate-700 pl-2.5 text-sm font-bold text-amber-300">
+                <td className="border-l border-slate-700 pl-2 text-sm font-bold text-amber-300 sm:pl-2.5">
                   {game.away.runs}
                 </td>
-                <td className="pl-2 text-emerald-300">{game.away.hits}</td>
-                <td className="pl-2 text-slate-300">{game.away.errors}</td>
+                <td className="pl-1.5 text-emerald-300 sm:pl-2">{game.away.hits}</td>
+                <td className="pl-1.5 text-slate-300 sm:pl-2">{game.away.errors}</td>
               </tr>
               <tr className="border-t border-slate-800/80">
-                <td className="py-1 pr-3 text-left font-sans">
+                <td className="py-1 pr-2.5 text-left font-sans sm:pr-3">
                   <div className="flex items-center gap-1.5">
                     <TeamBadge team={homeTeam} size="xs" />
                     <span className="font-display text-base leading-none text-white">
@@ -1193,11 +1207,11 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
                     </td>
                   );
                 })}
-                <td className="border-l border-slate-700 pl-2.5 text-sm font-bold text-amber-300">
+                <td className="border-l border-slate-700 pl-2 text-sm font-bold text-amber-300 sm:pl-2.5">
                   {game.home.runs}
                 </td>
-                <td className="pl-2 text-emerald-300">{game.home.hits}</td>
-                <td className="pl-2 text-slate-300">{game.home.errors}</td>
+                <td className="pl-1.5 text-emerald-300 sm:pl-2">{game.home.hits}</td>
+                <td className="pl-1.5 text-slate-300 sm:pl-2">{game.home.errors}</td>
               </tr>
             </tbody>
           </table>
@@ -1227,18 +1241,6 @@ export function BaseballBoard({ game, playPulseKey, vendorShout }: BaseballBoard
           </div>
         )}
       </div>
-
-      {/* Pregón visual del vendedor de estadio sobre las gradas */}
-      {vendorShout && (
-        <div
-          key={`vendor-${vendorShout.id}`}
-          className={`animate-runner-pop pointer-events-none absolute top-[148px] z-20 rounded-xl border border-amber-300/70 bg-amber-400/95 px-2.5 py-1 text-xs font-extrabold text-slate-950 shadow-xl ${
-            vendorShout.side === 'left' ? 'left-[18%]' : 'right-[8%]'
-          }`}
-        >
-          {vendorShout.text}
-        </div>
-      )}
     </div>
   );
 }

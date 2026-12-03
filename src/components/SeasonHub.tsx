@@ -114,9 +114,9 @@ export function SeasonHub({
   const rosterTeam = getTeamById(rosterTeamId);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6">
+    <div className="mx-auto max-w-6xl px-3 py-4 sm:px-4 sm:py-6">
       {/* Cabecera de Temporada */}
-      <div className="mb-5 flex flex-col gap-4 rounded-3xl border border-emerald-400/25 bg-[var(--bg-surface)] p-5 shadow-2xl md:flex-row md:items-center md:justify-between">
+      <div className="mb-5 flex flex-col gap-4 rounded-3xl border border-emerald-400/25 bg-[var(--bg-surface)] p-4 shadow-2xl sm:p-5 md:flex-row md:items-center md:justify-between">
         <div className="flex items-center gap-4">
           <TeamBadge team={userTeam} size="lg" />
           <div>
@@ -153,7 +153,7 @@ export function SeasonHub({
             <button
               type="button"
               onClick={() => onPlayGame(nextUserGame)}
-              className="flex cursor-pointer items-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-amber-300"
+              className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-amber-300 sm:w-auto"
             >
               <Play className="h-4 w-4 fill-current" />
               Jugar vs{' '}
@@ -239,11 +239,11 @@ export function SeasonHub({
       )}
 
       {/* Pestañas */}
-      <div className="mb-4 flex flex-wrap gap-2">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
         {(
           [
             { id: 'standings', label: 'Posiciones', icon: Trophy },
-            { id: 'leaders', label: 'Estadísticas y Líderes', icon: BarChart3 },
+            { id: 'leaders', label: 'Estadísticas', icon: BarChart3 },
             { id: 'schedule', label: 'Calendario', icon: Calendar },
             { id: 'playoffs', label: 'Playoffs', icon: Award },
           ] as const
@@ -252,13 +252,13 @@ export function SeasonHub({
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition ${
+            className={`flex cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold transition sm:justify-start sm:px-4 sm:py-2 ${
               tab === id
                 ? 'bg-amber-400 text-slate-950'
                 : 'border border-slate-800 bg-[var(--bg-surface)] text-slate-200 hover:bg-[var(--bg-elevated)]'
             }`}
           >
-            <Icon className="h-4 w-4" /> {label}
+            <Icon className="h-4 w-4 shrink-0" /> {label}
           </button>
         ))}
       </div>

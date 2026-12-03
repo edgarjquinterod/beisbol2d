@@ -574,20 +574,23 @@ export function App() {
 
   return (
     <div className="min-h-screen text-slate-100">
-      {/* Barra superior compacta */}
-      <header className="border-b border-slate-800/90 bg-[var(--bg-base)]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-2 px-4 py-2">
+      {/* Barra superior compacta en una sola fila */}
+      <header className="pt-safe border-b border-slate-800/90 bg-[var(--bg-base)]/95 backdrop-blur-md">
+        <div className="mx-auto flex min-h-[48px] max-w-[1440px] flex-nowrap items-center justify-between gap-1.5 px-2.5 py-1.5 sm:min-h-[56px] sm:gap-2 sm:px-4 sm:py-2">
           <button
             type="button"
             onClick={handleRequestGoHome}
-            className="font-display flex cursor-pointer items-center gap-2 text-xl tracking-wider text-white"
+            className="font-display flex shrink-0 cursor-pointer items-center gap-1.5 text-lg tracking-wider whitespace-nowrap text-white sm:gap-2 sm:text-xl"
             title="Volver al inicio"
           >
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400" />
-            TABLERO BÉISBOL <span className="text-amber-400">LMP</span>
+            <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-amber-400" />
+            <span>
+              <span className="hidden sm:inline">TABLERO </span>BÉISBOL{' '}
+              <span className="text-amber-400">LMP</span>
+            </span>
           </button>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-nowrap items-center gap-1 sm:gap-2">
             {screen === 'playing' && activeGame && (
               <>
                 <button
@@ -596,22 +599,26 @@ export function App() {
                     setInfoTab('lineup');
                     setStadiumDrawerOpen(true);
                   }}
-                  className={`flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-800 ${
+                  aria-label="Ver Lineup"
+                  title="Ver Lineup"
+                  className={`hidden h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-surface)] px-2.5 text-xs font-bold text-slate-200 hover:bg-slate-800 sm:flex sm:h-9 sm:px-3 ${
                     isShowMode ? '' : 'lg:hidden'
                   }`}
                 >
                   <ListOrdered className="h-4 w-4 text-emerald-300" />
-                  Lineup
+                  <span className="hidden sm:inline">Lineup</span>
                 </button>
 
                 {isShowMode && !activeGame.isFinished && (
                   <button
                     type="button"
                     onClick={() => setShowBullpen(true)}
-                    className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-3 py-1.5 text-xs font-bold text-sky-200 hover:bg-sky-500/25"
+                    aria-label="Abrir Bullpen"
+                    title="Abrir Bullpen"
+                    className="flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-sky-400/40 bg-sky-500/15 px-2 text-xs font-bold text-sky-200 hover:bg-sky-500/25 sm:h-9 sm:px-3"
                   >
-                    <Shield className="h-4 w-4 text-sky-300" />
-                    Bullpen
+                    <Shield className="h-4 w-4 shrink-0 text-sky-300" />
+                    <span className="hidden sm:inline">Bullpen</span>
                   </button>
                 )}
 
@@ -621,39 +628,61 @@ export function App() {
                     setInfoTab((cur) => (isShowMode && cur === 'table' ? 'log' : cur));
                     setStadiumDrawerOpen((v) => !v);
                   }}
-                  className={`flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                  aria-label={
+                    isShowMode
+                      ? `Crónica (${activeGame.playLog.length})`
+                      : 'Tabla 21, Crónica y Lineup'
+                  }
+                  title={isShowMode ? 'Crónica y Lineup' : 'Tabla 21 y Crónica'}
+                  className={`flex h-8 cursor-pointer items-center gap-1 rounded-xl border px-2 text-xs font-bold transition sm:h-9 sm:gap-1.5 sm:px-3 ${
                     stadiumDrawerOpen
                       ? 'border-amber-400 bg-amber-400 text-slate-950'
                       : 'border-slate-700 bg-[var(--bg-surface)] text-amber-200 hover:bg-slate-800'
                   }`}
                 >
-                  <Table2 className="h-4 w-4" />
-                  {isShowMode ? `Crónica (${activeGame.playLog.length})` : 'Tabla 21 y Crónica'}
+                  <Table2 className="h-4 w-4 shrink-0" />
+                  <span className="font-mono-stats text-[10px] sm:hidden">
+                    {activeGame.playLog.length}
+                  </span>
+                  <span className="hidden sm:inline">
+                    {isShowMode
+                      ? `Crónica (${activeGame.playLog.length})`
+                      : 'Tabla 21 y Crónica'}
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setShowBoxScore(true)}
-                  className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-800"
+                  aria-label="Ver Box Score"
+                  title="Ver Box Score"
+                  className="flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-surface)] px-2 text-xs font-bold text-slate-200 hover:bg-slate-800 sm:h-9 sm:px-3"
                 >
-                  <ClipboardList className="h-4 w-4 text-amber-300" /> Box Score
+                  <ClipboardList className="h-4 w-4 shrink-0 text-amber-300" />
+                  <span className="hidden sm:inline">Box Score</span>
                 </button>
 
                 {activeSeasonGameId && activeGame.isFinished ? (
                   <button
                     type="button"
                     onClick={handleFinishAndReturnToSeason}
-                    className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-400 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-300"
+                    aria-label="Guardar en Temporada"
+                    title="Guardar en Temporada"
+                    className="flex h-8 cursor-pointer items-center gap-1.5 rounded-xl bg-emerald-400 px-2.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-300 sm:h-9 sm:px-3.5"
                   >
-                    <Trophy className="h-4 w-4" /> Guardar en Temporada
+                    <Trophy className="h-4 w-4 shrink-0" />
+                    <span className="hidden sm:inline">Guardar en Temporada</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={handleRequestGoHome}
-                    className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-bold text-slate-200 hover:bg-slate-800 hover:text-white"
+                    aria-label="Volver al Inicio"
+                    title="Volver al Inicio"
+                    className="flex h-8 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-700 bg-[var(--bg-surface)] px-2 text-xs font-bold text-slate-200 hover:bg-slate-800 hover:text-white sm:h-9 sm:px-3"
                   >
-                    <Home className="h-3.5 w-3.5 text-amber-300" /> Inicio
+                    <Home className="h-4 w-4 shrink-0 text-amber-300 sm:h-3.5 sm:w-3.5" />
+                    <span className="hidden sm:inline">Inicio</span>
                   </button>
                 )}
               </>
@@ -663,14 +692,14 @@ export function App() {
               type="button"
               onClick={handleToggleMusic}
               aria-label={musicEnabled ? 'Silenciar música de órgano' : 'Activar música de órgano'}
-              className={`flex cursor-pointer items-center gap-1 rounded-xl border px-2.5 py-1.5 text-xs font-bold transition ${
+              className={`flex h-8 cursor-pointer items-center gap-1 rounded-xl border px-2 text-xs font-bold transition sm:h-9 sm:px-2.5 ${
                 musicEnabled
                   ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
                   : 'border-slate-700 bg-[var(--bg-surface)] text-slate-300 hover:text-white'
               }`}
               title={musicEnabled ? 'Silenciar música de órgano' : 'Activar música de órgano'}
             >
-              <Music className="h-3.5 w-3.5" />
+              <Music className="h-4 w-4 shrink-0 sm:h-3.5 sm:w-3.5" />
               <span className="hidden sm:inline">{musicEnabled ? 'Órgano ON' : 'Órgano OFF'}</span>
             </button>
 
@@ -680,7 +709,7 @@ export function App() {
               aria-label={
                 soundEnabled ? 'Silenciar efectos y afición' : 'Activar efectos y afición'
               }
-              className="cursor-pointer rounded-xl border border-slate-700 bg-[var(--bg-surface)] p-2 text-slate-300 hover:text-white"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl border border-slate-700 bg-[var(--bg-surface)] text-slate-300 hover:text-white sm:h-9 sm:w-9"
               title={soundEnabled ? 'Silenciar efectos y afición' : 'Activar efectos y afición'}
             >
               {soundEnabled ? (
@@ -761,51 +790,24 @@ export function App() {
               onBackToMenu={activeSeasonGameId ? handleFinishAndReturnToSeason : handleAbandonGame}
               isSeasonGame={Boolean(activeSeasonGameId)}
             />
-          ) : (
+          ) : isShowMode ? (
             <BaseballBoard
               game={activeGame}
               playPulseKey={playPulseKey}
               vendorShout={vendorShout}
             />
-          )}
-
-          <AnimeCutIn event={cutInEvent} />
-
-          {/* Costado Izquierdo: Lineup en Vivo (en modo clásico escritorio; en The Show bajo demanda) */}
-          {!isShowMode && (
-            <div className="z-20 hidden lg:absolute lg:top-3 lg:left-3 lg:block">
-              <LineupSidebar
+          ) : (
+            <div className="flex min-h-[calc(100dvh-48px)] flex-col justify-between bg-[var(--bg-base)] lg:block lg:min-h-0">
+              <BaseballBoard
                 game={activeGame}
-                seasonBatters={activeSeasonGameId ? season?.batterStats : undefined}
+                playPulseKey={playPulseKey}
+                vendorShout={vendorShout}
               />
-            </div>
-          )}
 
-          {/* En modo The Show durante la vista aérea de jugada, botón para volver al plato al instante */}
-          {isShowMode && inFieldView && !activeGame.isFinished && (
-            <div className="absolute right-4 bottom-4 z-30">
-              <button
-                type="button"
-                onClick={() => {
-                  if (fieldReturnTimerRef.current !== null) {
-                    window.clearTimeout(fieldReturnTimerRef.current);
-                    fieldReturnTimerRef.current = null;
-                  }
-                  setInFieldView(false);
-                }}
-                className="cursor-pointer rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-xl hover:bg-amber-300"
-              >
-                Siguiente Turno al Plato →
-              </button>
-            </div>
-          )}
-
-          {/* Controles clásicos 2d6 cuando gameplayStyle !== 'show' */}
-          {!isShowMode && (
-            <>
+              {/* Controles clásicos 2d6 cuando gameplayStyle !== 'show' */}
               <div
                 aria-live="polite"
-                className="z-20 flex flex-col gap-2 px-3 pt-2 lg:pointer-events-none lg:absolute lg:bottom-3 lg:left-3 lg:max-w-md lg:p-0"
+                className="z-20 flex flex-col gap-2 px-2.5 pt-1.5 lg:pointer-events-none lg:absolute lg:bottom-3 lg:left-3 lg:max-w-md lg:p-0"
               >
                 {activeGame.lastPlay && (
                   <div className="pointer-events-auto rounded-2xl border border-slate-700/80 bg-[var(--bg-surface)]/92 px-3.5 py-2 text-xs text-slate-200 shadow-2xl backdrop-blur-md">
@@ -817,7 +819,7 @@ export function App() {
                 )}
               </div>
 
-              <div className="z-20 p-3 lg:absolute lg:right-3 lg:bottom-3 lg:w-[325px] lg:p-0">
+              <div className="pb-safe z-20 px-2.5 pt-1.5 lg:absolute lg:right-3 lg:bottom-3 lg:w-[325px] lg:p-0">
                 <DiceRoller
                   game={activeGame}
                   displayedDice={displayedDice}
@@ -838,68 +840,109 @@ export function App() {
                   compact
                 />
               </div>
-            </>
+            </div>
           )}
 
-          {/* Drawer deslizable derecho bajo demanda */}
+          <AnimeCutIn event={cutInEvent} />
+
+          {/* Costado Izquierdo: Lineup en Vivo (en modo clásico escritorio; en The Show bajo demanda) */}
+          {!isShowMode && (
+            <div className="z-20 hidden lg:absolute lg:top-3 lg:left-3 lg:block">
+              <LineupSidebar
+                game={activeGame}
+                seasonBatters={activeSeasonGameId ? season?.batterStats : undefined}
+              />
+            </div>
+          )}
+
+          {/* En modo The Show durante la vista aérea de jugada, botón para volver al plato al instante */}
+          {isShowMode && inFieldView && !activeGame.isFinished && (
+            <div className="fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 lg:absolute lg:bottom-4">
+              <button
+                type="button"
+                onClick={() => {
+                  if (fieldReturnTimerRef.current !== null) {
+                    window.clearTimeout(fieldReturnTimerRef.current);
+                    fieldReturnTimerRef.current = null;
+                  }
+                  setInFieldView(false);
+                }}
+                className="cursor-pointer rounded-xl bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-xl hover:bg-amber-300"
+              >
+                Siguiente Turno al Plato →
+              </button>
+            </div>
+          )}
+
+          {/* Drawer deslizable: Bottom sheet en móvil (< lg), panel flotante derecho en escritorio (lg+) */}
           {stadiumDrawerOpen && (
-            <aside
-              aria-label="Panel informativo del partido"
-              className="absolute top-3 right-3 z-30 w-[min(94vw,430px)] rounded-2xl border border-slate-700 bg-[var(--bg-surface)]/95 p-3.5 shadow-2xl backdrop-blur-md"
+            <div
+              className="fixed inset-0 z-40 flex items-end bg-slate-950/70 backdrop-blur-xs lg:pointer-events-none lg:static lg:inset-auto lg:block lg:bg-transparent lg:backdrop-blur-none"
+              onClick={() => setStadiumDrawerOpen(false)}
             >
-              <div className="mb-2.5 flex items-center justify-between">
-                <div className="flex gap-1 rounded-xl border border-slate-800 bg-[var(--bg-base)] p-0.5">
-                  {!isShowMode && (
+              <aside
+                aria-label="Panel informativo del partido"
+                onClick={(e) => e.stopPropagation()}
+                className="pb-safe max-h-[80dvh] w-full overflow-y-auto rounded-t-3xl border-t border-slate-700 bg-[var(--bg-surface)]/98 p-4 shadow-2xl backdrop-blur-md lg:pointer-events-auto lg:absolute lg:top-3 lg:right-3 lg:max-h-[calc(100dvh-80px)] lg:w-[430px] lg:rounded-2xl lg:border lg:p-3.5"
+              >
+                <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-slate-600 lg:hidden" />
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <div className="flex gap-1 rounded-xl border border-slate-800 bg-[var(--bg-base)] p-0.5">
+                    {!isShowMode && (
+                      <button
+                        type="button"
+                        onClick={() => setInfoTab('table')}
+                        className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold lg:py-1 ${
+                          infoTab === 'table' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
+                        }`}
+                      >
+                        Tabla 21
+                      </button>
+                    )}
                     <button
                       type="button"
-                      onClick={() => setInfoTab('table')}
-                      className={`cursor-pointer rounded-lg px-3 py-1 text-xs font-bold ${
-                        infoTab === 'table' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
+                      onClick={() => setInfoTab('log')}
+                      className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold lg:py-1 ${
+                        infoTab === 'log' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
                       }`}
                     >
-                      Tabla 21
+                      Crónica ({activeGame.playLog.length})
                     </button>
-                  )}
+                    <button
+                      type="button"
+                      onClick={() => setInfoTab('lineup')}
+                      className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold lg:py-1 ${
+                        isShowMode ? '' : 'lg:hidden'
+                      } ${infoTab === 'lineup' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'}`}
+                    >
+                      Lineup
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => setInfoTab('log')}
-                    className={`cursor-pointer rounded-lg px-3 py-1 text-xs font-bold ${
-                      infoTab === 'log' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'
-                    }`}
+                    onClick={() => setStadiumDrawerOpen(false)}
+                    aria-label="Cerrar panel"
+                    className="cursor-pointer rounded-lg border border-slate-800 p-1.5 text-slate-300 hover:text-white"
                   >
-                    Crónica ({activeGame.playLog.length})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setInfoTab('lineup')}
-                    className={`cursor-pointer rounded-lg px-3 py-1 text-xs font-bold ${
-                      isShowMode ? '' : 'lg:hidden'
-                    } ${infoTab === 'lineup' ? 'bg-amber-400 text-slate-950' : 'text-slate-300'}`}
-                  >
-                    Lineup
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setStadiumDrawerOpen(false)}
-                  aria-label="Cerrar panel"
-                  className="cursor-pointer rounded-lg border border-slate-800 p-1 text-slate-300 hover:text-white"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-              {infoTab === 'table' && !isShowMode ? (
-                <DiceTablePanel activeKey={activeGame.lastPlay?.outcome.key ?? null} bare />
-              ) : infoTab === 'lineup' ? (
-                <LineupSidebar
-                  game={activeGame}
-                  seasonBatters={activeSeasonGameId ? season?.batterStats : undefined}
-                  bare
-                />
-              ) : (
-                <PlayByPlayFeed game={activeGame} maxHeightClass="max-h-[340px]" />
-              )}
-            </aside>
+                {infoTab === 'table' && !isShowMode ? (
+                  <DiceTablePanel activeKey={activeGame.lastPlay?.outcome.key ?? null} bare />
+                ) : infoTab === 'lineup' ? (
+                  <LineupSidebar
+                    game={activeGame}
+                    seasonBatters={activeSeasonGameId ? season?.batterStats : undefined}
+                    bare
+                  />
+                ) : (
+                  <PlayByPlayFeed
+                    game={activeGame}
+                    maxHeightClass="max-h-[55dvh] lg:max-h-[340px]"
+                  />
+                )}
+              </aside>
+            </div>
           )}
         </main>
       )}

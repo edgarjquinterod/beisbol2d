@@ -61,10 +61,10 @@ export function BoxScoreModal({ game, onClose }: BoxScoreModalProps) {
       onClick={onClose}
     >
       <div
-        className="max-h-[90vh] w-full max-w-3xl overflow-hidden rounded-2xl border border-slate-700 bg-[var(--bg-surface)] shadow-2xl"
+        className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-[var(--bg-surface)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-800 px-4 py-3 sm:px-5 sm:py-3.5">
           <div>
             <h2 id="box-score-title" className="font-display text-2xl text-amber-300">
               Box Score del Partido
@@ -84,34 +84,36 @@ export function BoxScoreModal({ game, onClose }: BoxScoreModalProps) {
         </div>
 
         {/* Selector de equipo */}
-        <div className="flex gap-2 border-b border-slate-800 bg-[var(--bg-base)]/80 px-5 py-2.5">
+        <div className="flex shrink-0 gap-2 border-b border-slate-800 bg-[var(--bg-base)]/80 px-4 py-2.5 sm:px-5">
           <button
             type="button"
             onClick={() => setTab('away')}
-            className={`flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+            className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition sm:flex-none sm:justify-start sm:px-3.5 ${
               tab === 'away'
                 ? 'bg-amber-400 text-slate-950'
                 : 'border border-slate-700 bg-[var(--bg-elevated)] text-slate-200 hover:bg-slate-800'
             }`}
           >
             <TeamBadge team={awayTeam} size="xs" />
-            {awayTeam.name} (Visita)
+            <span className="sm:hidden">{awayTeam.shortName} (VIS)</span>
+            <span className="hidden sm:inline">{awayTeam.name} (Visita)</span>
           </button>
           <button
             type="button"
             onClick={() => setTab('home')}
-            className={`flex cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+            className={`flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold transition sm:flex-none sm:justify-start sm:px-3.5 ${
               tab === 'home'
                 ? 'bg-amber-400 text-slate-950'
                 : 'border border-slate-700 bg-[var(--bg-elevated)] text-slate-200 hover:bg-slate-800'
             }`}
           >
             <TeamBadge team={homeTeam} size="xs" />
-            {homeTeam.name} (Local)
+            <span className="sm:hidden">{homeTeam.shortName} (LOC)</span>
+            <span className="hidden sm:inline">{homeTeam.name} (Local)</span>
           </button>
         </div>
 
-        <div className="max-h-[65vh] overflow-y-auto p-5">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
           <h3 className="mb-2 text-xs font-extrabold tracking-wider text-amber-300 uppercase">
             Lineup y Bateo — {activeTeam.name}
           </h3>

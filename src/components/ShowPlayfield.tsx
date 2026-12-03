@@ -23,6 +23,7 @@ import {
 } from '../engine/showEngine';
 import type { PendingFieldingPlay } from '../engine/fieldingEngine';
 import { useGamepad, type GamepadInputFrame } from '../hooks/useGamepad';
+import { useViewportMode } from '../hooks/useViewportMode';
 import type {
   AiSpeed,
   GameState,
@@ -37,6 +38,7 @@ import {
   playOutcomeSound,
   playPerfectCrackSound,
 } from '../utils/sound';
+import { clientToSvgPoint, hasSignificantDrag } from '../utils/svgPointer';
 import type { AnimeCutInEvent } from './AnimeCutIn';
 import {
   AnimeShowBatter,
@@ -163,10 +165,14 @@ export function ShowPlayfield({
     isFastball: true,
   });
 
+  const { isPortrait, isCompactLandscape, isTouchCoarse } = useViewportMode();
+
   const pciRef = useRef(pci);
   pciRef.current = pci;
   const targetRef = useRef(target);
   targetRef.current = target;
+  const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
+  const draggedRef = useRef(false);
   const keysPressedRef = useRef<Set<string>>(new Set());
   const activePlanRef = useRef<PitchPlan | null>(null);
   const flightStartRef = useRef<number>(0);
@@ -761,23 +767,75 @@ export function ShowPlayfield({
     handleGamepadFrame,
   );
 
+  const updateAimFromPointer = useCallback(
+    (svg: SVGSVGElement, clientX: number, clientY: number, pointerType: string) => {
+      const pt = clientToSvgPoint(svg, clientX, clientY);
+      const yOffset = pointerType === 'touch' ? -24 : 0;
+      const nx = clamp((pt.x - ZONE_CX) / ZONE_HALF_W, -1.35, 1.35);
+      const ny = clamp((pt.y + yOffset - ZONE_CY) / ZONE_HALF_H, -1.35, 1.35);
+
+      if (
+        isUserPitching &&
+        pitchPhaseRef.current === 'idle' &&
+        meterPhaseRef.current === 'aim' &&
+        !hotseatReadyToBat
+      ) {
+        setTarget({ x: nx, y: ny });
+      } else if (isUserBatting) {
+        setPci({ x: clamp(nx, -1.25, 1.25), y: clamp(ny, -1.25, 1.25) });
+      }
+    },
+    [isUserPitching, isUserBatting, hotseatReadyToBat],
+  );
+
+  const handleZonePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (modalBlocked || game.isFinished) return;
+    pointerDownRef.current = { x: e.clientX, y: e.clientY };
+    draggedRef.current = false;
+
+    if (e.pointerType === 'touch') {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignorar si el navegador no soporta captura en este puntero
+      }
+      updateAimFromPointer(e.currentTarget, e.clientX, e.clientY, e.pointerType);
+    }
+  };
+
   const handleZonePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (modalBlocked || game.isFinished) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const svgX = ((e.clientX - rect.left) / rect.width) * 1000;
-    const svgY = ((e.clientY - rect.top) / rect.height) * 560;
-    const nx = clamp((svgX - ZONE_CX) / ZONE_HALF_W, -1.35, 1.35);
-    const ny = clamp((svgY - ZONE_CY) / ZONE_HALF_H, -1.35, 1.35);
+    if (e.pointerType === 'touch' && pointerDownRef.current) {
+      if (hasSignificantDrag(pointerDownRef.current, e.clientX, e.clientY, 10)) {
+        draggedRef.current = true;
+      }
+    }
+    updateAimFromPointer(e.currentTarget, e.clientX, e.clientY, e.pointerType);
+  };
 
-    if (isUserPitching && pitchPhase === 'idle' && meterPhase === 'aim' && !hotseatReadyToBat) {
-      setTarget({ x: nx, y: ny });
-    } else if (isUserBatting) {
-      setPci({ x: clamp(nx, -1.25, 1.25), y: clamp(ny, -1.25, 1.25) });
+  const handleZonePointerUpOrCancel = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (
+      pointerDownRef.current &&
+      hasSignificantDrag(pointerDownRef.current, e.clientX, e.clientY, 10)
+    ) {
+      draggedRef.current = true;
+    }
+    pointerDownRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Sin captura activa
     }
   };
 
   const handleZoneClick = () => {
     if (modalBlocked || game.isFinished) return;
+    if (draggedRef.current) {
+      draggedRef.current = false;
+      return;
+    }
     if (isUserBatting && pitchPhase === 'flight') {
       triggerUserSwing();
     } else if (isUserPitching && pitchPhase === 'idle') {
@@ -822,6 +880,7 @@ export function ShowPlayfield({
     pt: PitchType,
     hint: string,
     extraClass = '',
+    compactTouch = false,
   ) => {
     const sp = PITCH_SPECS[pt];
     const active = selectedPitch === pt;
@@ -832,6 +891,8 @@ export function ShowPlayfield({
         disabled={meterPhase !== 'aim' || pitchPhase !== 'idle'}
         onClick={() => setSelectedPitch(pt)}
         className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border px-2 py-1 text-center transition disabled:opacity-60 ${
+          compactTouch ? 'min-h-[44px]' : ''
+        } ${
           active
             ? 'border-amber-300 bg-amber-400/20 text-white shadow-[0_0_12px_rgba(251,191,36,0.28)]'
             : 'border-slate-700/90 bg-slate-900/90 text-slate-300 hover:bg-slate-800'
@@ -845,22 +906,427 @@ export function ShowPlayfield({
           <span style={{ color: active ? '#ffffff' : sp.color }}>{sp.shortName}</span>
         </div>
         <div className="font-mono-stats text-[9px] text-slate-400">
-          {hint} • {sp.baseMph}
+          {compactTouch ? `${sp.baseMph} MPH` : `${hint} • ${sp.baseMph}`}
         </div>
       </button>
     );
   };
 
-  return (
-    <div className="relative h-full min-h-[calc(100vh-54px)] w-full overflow-hidden bg-[#040914]">
-      {/* ESCENARIO ANIME 2.5D DETRÁS DEL PLATO (ESTILO MLB THE SHOW) */}
-      <svg
-        viewBox="0 0 1000 560"
-        preserveAspectRatio="xMidYMid slice"
-        onPointerMove={handleZonePointerMove}
-        onClick={handleZoneClick}
-        className="block h-[calc(100vh-54px)] w-full cursor-crosshair select-none"
+  const svgViewBox = isPortrait ? '220 90 560 470' : '0 0 1000 560';
+  const showShortHints = isPortrait || isTouchCoarse;
+
+  const scorebugInner = (
+    <div
+      className={`pointer-events-auto flex items-center justify-between gap-2 ${
+        isPortrait
+          ? 'w-full flex-nowrap overflow-x-auto px-0.5'
+          : 'flex-wrap rounded-xl border border-amber-400/40 bg-[#06101ecc] px-3 py-1.5 shadow-2xl backdrop-blur-md'
+      }`}
+    >
+      <div className="flex shrink-0 items-center gap-1.5">
+        <TeamBadge team={awayTeam} size="xs" />
+        <span className="font-display text-sm text-white sm:text-base">{awayTeam.shortName}</span>
+        <span className="font-display text-lg text-amber-300 sm:text-xl">{game.away.runs}</span>
+      </div>
+      <span className="h-4 w-px shrink-0 bg-slate-700" />
+      <div className="flex shrink-0 items-center gap-1.5">
+        <TeamBadge team={homeTeam} size="xs" />
+        <span className="font-display text-sm text-white sm:text-base">{homeTeam.shortName}</span>
+        <span className="font-display text-lg text-amber-300 sm:text-xl">{game.home.runs}</span>
+      </div>
+      <span className="h-4 w-px shrink-0 bg-slate-700" />
+      <span className="font-mono-stats shrink-0 text-xs font-extrabold text-emerald-400">
+        {game.half === 'top' ? '▲' : '▼'} {game.inning}ª
+      </span>
+      {/* Conteo B-S-O visual con puntos */}
+      <div className="flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-950/75 px-2 py-0.5 text-[10px] font-extrabold">
+        <span className="font-mono-stats text-slate-300">
+          {game.balls}-{game.strikes}
+        </span>
+        <span className="flex items-center gap-0.5" title={`${game.outs} Out(s)`}>
+          {[0, 1].map((idx) => (
+            <span
+              key={idx}
+              className={`h-2 w-2 rounded-full border ${
+                idx < game.outs
+                  ? 'border-rose-300 bg-rose-500'
+                  : 'border-slate-600 bg-slate-800'
+              }`}
+            />
+          ))}
+        </span>
+      </div>
+      {/* Mini diamante de bases */}
+      <svg viewBox="0 0 36 36" className="h-5 w-5 shrink-0 sm:h-6 sm:w-6" aria-label="Corredores en base">
+        <polygon
+          points="18,4 24,10 18,16 12,10"
+          fill={game.bases.second ? '#fbbf24' : '#1e293b'}
+          stroke="#64748b"
+          strokeWidth="1.5"
+        />
+        <polygon
+          points="28,14 34,20 28,26 22,20"
+          fill={game.bases.first ? '#fbbf24' : '#1e293b'}
+          stroke="#64748b"
+          strokeWidth="1.5"
+        />
+        <polygon
+          points="8,14 14,20 8,26 2,20"
+          fill={game.bases.third ? '#fbbf24' : '#1e293b'}
+          stroke="#64748b"
+          strokeWidth="1.5"
+        />
+      </svg>
+      {lastFb && (
+        <span className="font-mono-stats shrink-0 rounded bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
+          {lastFb.mph} MPH
+        </span>
+      )}
+      {gamepadConnected && !isPortrait && (
+        <span className="flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
+          <Gamepad2 className="h-3 w-3" /> Mando
+        </span>
+      )}
+    </div>
+  );
+
+  const pitchTrackerCard = (
+    <div
+      className={`rounded-xl border border-slate-700/75 bg-[#06101ecc] shadow-2xl backdrop-blur-md ${
+        isPortrait ? 'p-1.5' : 'p-2.5'
+      }`}
+    >
+      {!isPortrait && (
+        <div className="mb-1 flex items-center justify-between text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+          <span>Pitch Tracker</span>
+          {lastFb && <span className="text-amber-300">{lastFb.mph} MPH</span>}
+        </div>
+      )}
+      {lastFb ? (
+        <div className="flex items-center gap-2">
+          <svg
+            viewBox="-42 -42 84 84"
+            className={`shrink-0 rounded-lg border border-slate-700 bg-slate-950 ${
+              isPortrait ? 'h-10 w-10' : 'h-14 w-14'
+            }`}
+          >
+            <rect x="-26" y="-30" width="52" height="60" fill="none" stroke="#64748b" strokeWidth="1.2" />
+            {lastFb.pciX !== null && lastFb.pciY !== null && (
+              <circle
+                cx={lastFb.pciX * 26}
+                cy={lastFb.pciY * 30}
+                r="8"
+                fill="rgba(251, 191, 36, 0.25)"
+                stroke="#fbbf24"
+                strokeWidth="1.2"
+              />
+            )}
+            <circle
+              cx={clamp(lastFb.finalX * 26, -38, 38)}
+              cy={clamp(lastFb.finalY * 30, -38, 38)}
+              r="4.2"
+              fill={lastFb.isStrike ? '#ef4444' : '#38bdf8'}
+              stroke="#ffffff"
+              strokeWidth="1"
+            />
+          </svg>
+          <div className="min-w-0 flex-1 text-[10px] sm:text-[11px]">
+            <div className="truncate font-bold text-white">{lastFb.resultLabel}</div>
+            <div className="truncate text-amber-300">
+              {lastFb.timingLabel} • {lastFb.contactQuality}
+            </div>
+            {lastFb.exitVelo && (
+              <div className="font-mono-stats truncate text-[10px] text-emerald-300">
+                {lastFb.exitVelo} MPH • {lastFb.launchAngle}°
+                {lastFb.distanceFt ? ` • ${lastFb.distanceFt} ft` : ''}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className="text-[11px] text-slate-300">
+          {isUserPitching
+            ? isPortrait
+              ? 'Desliza en la zona para apuntar'
+              : 'Elige pitcheo, apunta y clava el medidor.'
+            : isPortrait
+              ? 'Desliza para mover el PCI'
+              : 'Mueve el PCI (Ratón/WASD/Stick) y haz swing.'}
+        </div>
+      )}
+    </div>
+  );
+
+  const tacticalContent = game.isFinished ? (
+    <div className="flex flex-col items-center py-1 text-center">
+      <div className="flex items-center gap-2">
+        <Trophy className="h-5 w-5 text-amber-300 sm:h-7 sm:w-7" />
+        <div className="text-[10px] font-bold tracking-widest text-amber-300 uppercase">
+          {game.isWalkOff ? '¡Victoria Walk-Off!' : 'Partido Finalizado'}
+        </div>
+      </div>
+      <div className="font-display mt-0.5 text-xl text-white sm:text-2xl">
+        Gana {winnerTeam?.name}
+      </div>
+      <div className="font-mono-stats text-xs text-slate-300">
+        Final: {game.away.runs} – {game.home.runs}
+      </div>
+      <div className="mt-2.5 flex w-full gap-2">
+        <button
+          type="button"
+          onClick={onOpenBoxScore}
+          className="min-h-[42px] flex-1 cursor-pointer rounded-xl bg-amber-400 px-3 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300"
+        >
+          Box Score
+        </button>
+        {!isSeasonGame && onRematch && (
+          <button
+            type="button"
+            onClick={onRematch}
+            className="min-h-[42px] flex-1 cursor-pointer rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800"
+          >
+            Revancha
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onBackToMenu}
+          className="min-h-[42px] flex-1 cursor-pointer rounded-xl border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800"
+        >
+          {isSeasonGame ? 'Temporada' : 'Inicio'}
+        </button>
+      </div>
+    </div>
+  ) : isUserPitching && (!isUserBatting || !hotseatReadyToBat) ? (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-extrabold tracking-wider text-sky-300 uppercase">
+            Pitcher • {fieldingTeam.shortName}
+          </div>
+          <div className="truncate text-xs font-bold text-white">
+            #{pitcher.number} {pitcher.name}{' '}
+            <span className="font-mono-stats text-[10px] text-slate-400">({pitchesThrown})</span>
+          </div>
+        </div>
+        {isPortrait ? (
+          <div className="flex shrink-0 items-center gap-2">
+            <div className="flex items-center gap-1.5 text-[10px]">
+              <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-800 sm:w-20">
+                <div
+                  className={`h-full transition-all ${
+                    stamina > 60 ? 'bg-emerald-400' : stamina > 35 ? 'bg-amber-400' : 'bg-rose-500'
+                  }`}
+                  style={{ width: `${stamina}%` }}
+                />
+              </div>
+              <span className="font-mono-stats font-bold text-slate-200">{stamina}%</span>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenBullpen}
+              className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1.5 text-[11px] font-bold text-sky-200 hover:bg-sky-500/25"
+            >
+              <Shield className="h-3 w-3" /> Bullpen
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenBullpen}
+            className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-500/25"
+          >
+            <Shield className="h-3 w-3" /> Bullpen
+          </button>
+        )}
+      </div>
+
+      {!isPortrait && (
+        <div className="mb-2 flex items-center gap-2 text-[10px]">
+          <span className="font-bold text-slate-400">ENERGÍA</span>
+          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800">
+            <div
+              className={`h-full transition-all ${
+                stamina > 60 ? 'bg-emerald-400' : stamina > 35 ? 'bg-amber-400' : 'bg-rose-500'
+              }`}
+              style={{ width: `${stamina}%` }}
+            />
+          </div>
+          <span className="font-mono-stats font-bold text-slate-200">{stamina}%</span>
+        </div>
+      )}
+
+      {isPortrait ? (
+        <div className="mb-2 grid grid-cols-4 gap-1.5">
+          {renderCrossPadButton('4SFB', '1 / LB', '', true)}
+          {renderCrossPadButton('SL', '2 / B', '', true)}
+          {renderCrossPadButton('CB', '3 / X', '', true)}
+          {renderCrossPadButton('CH', '4 / Y', '', true)}
+        </div>
+      ) : (
+        <div className="mb-2 grid grid-cols-3 grid-rows-3 gap-1">
+          <div />
+          {renderCrossPadButton('4SFB', '1 / LB')}
+          <div />
+          {renderCrossPadButton('CH', '4 / Y')}
+          <div className="flex items-center justify-center rounded-lg border border-slate-800 bg-slate-950/75 text-[9px] font-extrabold text-slate-400 uppercase">
+            {pitchSpec.shortName}
+          </div>
+          {renderCrossPadButton('SL', '2 / B')}
+          <div />
+          {renderCrossPadButton('CB', '3 / X')}
+          <div />
+        </div>
+      )}
+
+      <button
+        type="button"
+        disabled={pitchPhase !== 'idle'}
+        onPointerDown={(e) => {
+          if (e.pointerType !== 'mouse' || e.button === 0) {
+            e.preventDefault();
+            advancePitchMeter();
+          }
+        }}
+        onClick={(e) => {
+          if (e.detail === 0) advancePitchMeter();
+        }}
+        className={`flex w-full cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl bg-sky-400 font-extrabold text-slate-950 shadow-lg transition hover:bg-sky-300 active:scale-[0.98] disabled:opacity-50 ${
+          isPortrait ? 'min-h-[48px] py-2.5 text-sm' : 'py-2 text-xs'
+        }`}
       >
+        <Crosshair className="h-4 w-4" />
+        {pitchPhase !== 'idle'
+          ? 'Lanzamiento en curso...'
+          : meterPhase === 'aim'
+            ? showShortHints
+              ? 'Iniciar Medidor'
+              : 'Iniciar Medidor (Espacio / A)'
+            : meterPhase === 'power'
+              ? showShortHints
+                ? 'Fijar Potencia'
+                : 'Fijar Potencia (Espacio / A)'
+              : showShortHints
+                ? '¡Clavar Precisión!'
+                : '¡Clavar Precisión! (Espacio / A)'}
+      </button>
+    </div>
+  ) : (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
+            Al Bat • {battingTeam.shortName}
+          </div>
+          <div className="truncate text-xs font-bold text-white">
+            #{batter.number} {batter.name}{' '}
+            <span className="text-[10px] font-normal text-slate-400">
+              ({batter.position} • {batter.bats})
+            </span>
+          </div>
+        </div>
+        {isPortrait && (
+          <div className="font-mono-stats hidden shrink-0 items-center gap-2 rounded-lg bg-slate-950/75 px-2 py-1 text-[10px] text-slate-300 min-[390px]:flex">
+            <span>CON {batter.ratings?.contact ?? 75}</span>
+            <span>POD {batter.ratings?.power ?? 74}</span>
+          </div>
+        )}
+        {canSteal && (
+          <button
+            type="button"
+            onClick={() => {
+              const res = applyStolenBaseAttempt(game);
+              if (res.nextState !== game) {
+                onUpdateGame(res.nextState);
+                showStatus(res.description, 2200);
+              }
+            }}
+            className="shrink-0 cursor-pointer rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-2.5 py-1 text-[10px] font-extrabold text-emerald-300 hover:bg-emerald-500/30"
+          >
+            {showShortHints ? 'Robar Base' : 'Robar (R/LB)'}
+          </button>
+        )}
+      </div>
+
+      {!isPortrait && (
+        <div className="font-mono-stats mb-2 flex justify-between rounded-lg bg-slate-950/75 px-2.5 py-1 text-[10px] text-slate-300">
+          <span>CON {batter.ratings?.contact ?? 75}</span>
+          <span>POD {batter.ratings?.power ?? 74}</span>
+          <span>VIS {batter.ratings?.vision ?? 75}</span>
+          <span>VEL {batter.ratings?.speed ?? 72}</span>
+        </div>
+      )}
+
+      <div className={`mb-2 grid grid-cols-4 ${isPortrait ? 'gap-1.5' : 'gap-1'}`}>
+        {(
+          [
+            { id: 'normal', label: 'Normal', key: 'Esp/A', icon: Zap },
+            { id: 'contact', label: 'Contacto', key: 'C / B', icon: Sparkles },
+            { id: 'power', label: 'Poder', key: 'V / X', icon: Flame },
+            { id: 'bunt', label: 'Toque', key: 'B / Y', icon: Shield },
+          ] as const
+        ).map(({ id, label, key, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSwingType(id)}
+            className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border px-1 py-1 text-center transition ${
+              isPortrait ? 'min-h-[42px]' : ''
+            } ${
+              swingType === id
+                ? 'border-amber-400 bg-amber-400/20 text-white'
+                : 'border-slate-700 bg-slate-900/90 text-slate-300 hover:bg-slate-800'
+            }`}
+          >
+            <Icon className="mb-0.5 h-3 w-3 text-amber-300" />
+            <div className="text-[10px] font-bold">{label}</div>
+            {!showShortHints && <div className="text-[9px] text-slate-400">{key}</div>}
+          </button>
+        ))}
+      </div>
+
+      <button
+        type="button"
+        disabled={pitchPhase !== 'flight'}
+        onPointerDown={(e) => {
+          if (e.pointerType !== 'mouse' || e.button === 0) {
+            e.preventDefault();
+            triggerUserSwing();
+          }
+        }}
+        onClick={(e) => {
+          if (e.detail === 0) triggerUserSwing();
+        }}
+        className={`flex w-full cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl bg-amber-400 font-extrabold text-slate-950 shadow-lg transition hover:bg-amber-300 active:scale-[0.98] disabled:cursor-default disabled:bg-slate-800 disabled:text-slate-400 ${
+          isPortrait ? 'min-h-[52px] py-3 text-sm' : 'py-2 text-xs'
+        }`}
+      >
+        {pitchPhase === 'flight'
+          ? showShortHints
+            ? '¡HACER SWING!'
+            : '¡HACER SWING! (Clic / Espacio / A)'
+          : 'Esperando lanzamiento del pitcher...'}
+      </button>
+    </div>
+  );
+
+  const stageSvg = (
+    <svg
+      viewBox={svgViewBox}
+      preserveAspectRatio="xMidYMid slice"
+      onPointerDown={handleZonePointerDown}
+      onPointerMove={handleZonePointerMove}
+      onPointerUp={handleZonePointerUpOrCancel}
+      onPointerCancel={handleZonePointerUpOrCancel}
+      onClick={handleZoneClick}
+      className={`block w-full touch-none cursor-crosshair select-none ${
+        isPortrait
+          ? 'h-full'
+          : isCompactLandscape
+            ? 'h-[calc(100dvh-48px)]'
+            : 'h-[calc(100dvh-56px)]'
+      }`}
+    >
         <defs>
           <radialGradient id="animeVignette" cx="50%" cy="55%" r="72%">
             <stop offset="65%" stopColor="rgba(4,9,20,0)" />
@@ -1225,75 +1691,55 @@ export function ShowPlayfield({
           </text>
         )}
       </svg>
+  );
 
-      {/* SCOREBUG BROADCAST COMPACTO (ESQUINA SUPERIOR IZQUIERDA) */}
-      <div className="pointer-events-none absolute top-3 left-3 z-20">
-        <div className="pointer-events-auto flex flex-wrap items-center gap-2.5 rounded-xl border border-amber-400/40 bg-[#06101ecc] px-3 py-1.5 shadow-2xl backdrop-blur-md">
-          <div className="flex items-center gap-1.5">
-            <TeamBadge team={awayTeam} size="xs" />
-            <span className="font-display text-base text-white">{awayTeam.shortName}</span>
-            <span className="font-display text-xl text-amber-300">{game.away.runs}</span>
+  if (isPortrait) {
+    return (
+      <div className="relative flex h-[calc(100dvh-48px)] w-full flex-col overflow-hidden bg-[#040914]">
+        {/* Scorebug Broadcast Superior Fijo */}
+        <div className="shrink-0 border-b border-slate-800/90 bg-[#06101ef2] px-2.5 py-1.5 backdrop-blur-md">
+          {scorebugInner}
+        </div>
+
+        {/* Escenario 2.5D Central con Encuadre Portrait */}
+        <div className="relative min-h-0 w-full flex-1 overflow-hidden">
+          {stageSvg}
+
+          {/* Pitch Tracker Compacto Flotante */}
+          <div className="pointer-events-none absolute top-2 left-2 z-20 max-w-[66%]">
+            <div className="pointer-events-auto">{pitchTrackerCard}</div>
           </div>
-          <span className="h-4 w-px bg-slate-700" />
-          <div className="flex items-center gap-1.5">
-            <TeamBadge team={homeTeam} size="xs" />
-            <span className="font-display text-base text-white">{homeTeam.shortName}</span>
-            <span className="font-display text-xl text-amber-300">{game.home.runs}</span>
-          </div>
-          <span className="h-4 w-px bg-slate-700" />
-          <span className="font-mono-stats text-xs font-extrabold text-emerald-400">
-            {game.half === 'top' ? '▲' : '▼'} {game.inning}ª
-          </span>
-          {/* Conteo B-S-O visual con puntos */}
-          <div className="flex items-center gap-2 rounded-lg bg-slate-950/75 px-2 py-0.5 text-[10px] font-extrabold">
-            <span className="font-mono-stats text-slate-300">
-              {game.balls}-{game.strikes}
-            </span>
-            <span className="flex items-center gap-0.5" title={`${game.outs} Out(s)`}>
-              {[0, 1].map((idx) => (
-                <span
-                  key={idx}
-                  className={`h-2 w-2 rounded-full border ${
-                    idx < game.outs
-                      ? 'border-rose-300 bg-rose-500'
-                      : 'border-slate-600 bg-slate-800'
-                  }`}
-                />
-              ))}
-            </span>
-          </div>
-          {/* Mini diamante de bases */}
-          <svg viewBox="0 0 36 36" className="h-6 w-6" aria-label="Corredores en base">
-            <polygon
-              points="18,4 24,10 18,16 12,10"
-              fill={game.bases.second ? '#fbbf24' : '#1e293b'}
-              stroke="#64748b"
-              strokeWidth="1.5"
-            />
-            <polygon
-              points="28,14 34,20 28,26 22,20"
-              fill={game.bases.first ? '#fbbf24' : '#1e293b'}
-              stroke="#64748b"
-              strokeWidth="1.5"
-            />
-            <polygon
-              points="8,14 14,20 8,26 2,20"
-              fill={game.bases.third ? '#fbbf24' : '#1e293b'}
-              stroke="#64748b"
-              strokeWidth="1.5"
-            />
-          </svg>
-          {lastFb && (
-            <span className="font-mono-stats rounded bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-300">
-              {lastFb.mph} MPH
-            </span>
-          )}
-          {gamepadConnected && (
-            <span className="flex items-center gap-1 rounded-full bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300">
-              <Gamepad2 className="h-3 w-3" /> Mando
-            </span>
+
+          {/* Callout de Bola / Strike */}
+          {statusCallout && (
+            <div className="pointer-events-none absolute top-2 right-2 z-20 rounded-full border border-amber-300/70 bg-slate-950/92 px-3 py-0.5 shadow-xl">
+              <span className="font-display text-sm tracking-wider text-amber-300">
+                {statusCallout}
+              </span>
+            </div>
           )}
         </div>
+
+        {/* Deck Táctil Ergonómico Inferior para Pulgares */}
+        <div className="pb-safe shrink-0 border-t border-amber-400/30 bg-[#06101ef5] px-3 pt-2 backdrop-blur-md">
+          {tacticalContent}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`relative w-full overflow-hidden bg-[#040914] ${
+        isCompactLandscape ? 'h-[calc(100dvh-48px)]' : 'h-[calc(100dvh-56px)]'
+      }`}
+    >
+      {/* ESCENARIO ANIME 2.5D DETRÁS DEL PLATO (ESTILO MLB THE SHOW) */}
+      {stageSvg}
+
+      {/* SCOREBUG BROADCAST COMPACTO (ESQUINA SUPERIOR IZQUIERDA EN ESCRITORIO/LANDSCAPE) */}
+      <div className="pointer-events-none absolute top-2 left-2 z-20 lg:top-3 lg:left-3">
+        {scorebugInner}
       </div>
 
       {/* CALLOUT DE BOLA / STRIKE */}
@@ -1306,244 +1752,14 @@ export function ShowPlayfield({
       )}
 
       {/* PITCH-TRACKER COMPACTO (ARRIBA-IZQUIERDA BAJO SCOREBUG, DEJA LIBRE TODO EL DIAMANTE) */}
-      <div className="z-20 px-3 pt-2 lg:absolute lg:top-14 lg:left-3 lg:w-56 lg:p-0">
-        <div className="rounded-xl border border-slate-700/75 bg-[#06101ecc] p-2.5 shadow-2xl backdrop-blur-md">
-          <div className="mb-1 flex items-center justify-between text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
-            <span>Pitch Tracker</span>
-            {lastFb && <span className="text-amber-300">{lastFb.mph} MPH</span>}
-          </div>
-          {lastFb ? (
-            <div className="flex items-center gap-2.5">
-              <svg
-                viewBox="-42 -42 84 84"
-                className="h-14 w-14 shrink-0 rounded-lg border border-slate-700 bg-slate-950"
-              >
-                <rect x="-26" y="-30" width="52" height="60" fill="none" stroke="#64748b" strokeWidth="1.2" />
-                {lastFb.pciX !== null && lastFb.pciY !== null && (
-                  <circle
-                    cx={lastFb.pciX * 26}
-                    cy={lastFb.pciY * 30}
-                    r="8"
-                    fill="rgba(251, 191, 36, 0.25)"
-                    stroke="#fbbf24"
-                    strokeWidth="1.2"
-                  />
-                )}
-                <circle
-                  cx={clamp(lastFb.finalX * 26, -38, 38)}
-                  cy={clamp(lastFb.finalY * 30, -38, 38)}
-                  r="4.2"
-                  fill={lastFb.isStrike ? '#ef4444' : '#38bdf8'}
-                  stroke="#ffffff"
-                  strokeWidth="1"
-                />
-              </svg>
-              <div className="min-w-0 flex-1 text-[11px]">
-                <div className="truncate font-bold text-white">{lastFb.resultLabel}</div>
-                <div className="text-amber-300">{lastFb.timingLabel}</div>
-                <div className="text-slate-300">{lastFb.contactQuality}</div>
-                {lastFb.exitVelo && (
-                  <div className="font-mono-stats text-[10px] text-emerald-300">
-                    {lastFb.exitVelo} MPH • {lastFb.launchAngle}°
-                    {lastFb.distanceFt ? ` • ${lastFb.distanceFt} ft` : ''}
-                  </div>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="text-[11px] text-slate-400">
-              {isUserPitching
-                ? 'Elige pitcheo, apunta y clava el medidor.'
-                : 'Mueve el PCI (Ratón/WASD/Stick) y haz swing.'}
-            </div>
-          )}
-        </div>
+      <div className="pointer-events-none absolute top-14 left-2 z-20 w-48 lg:left-3 lg:w-56">
+        <div className="pointer-events-auto">{pitchTrackerCard}</div>
       </div>
 
       {/* PANEL TÁCTICO COMPACTO (ARRIBA-DERECHA EN EL CIELO NOCTURNO: CERO SOLAPAMIENTO CON BATEADORES NI MEDIDOR) */}
-      <div className="z-20 p-3 lg:absolute lg:top-3 lg:right-3 lg:w-[295px] lg:p-0">
-        <div className="rounded-xl border border-amber-400/35 bg-[#06101ed4] p-3 shadow-2xl backdrop-blur-md">
-          {game.isFinished ? (
-            <div className="flex flex-col items-center py-1 text-center">
-              <Trophy className="mb-1 h-7 w-7 text-amber-300" />
-              <div className="text-[10px] font-bold tracking-widest text-amber-300 uppercase">
-                {game.isWalkOff ? '¡Victoria Walk-Off!' : 'Partido Finalizado'}
-              </div>
-              <div className="font-display text-2xl text-white">Gana {winnerTeam?.name}</div>
-              <div className="font-mono-stats mt-0.5 text-xs text-slate-300">
-                Final: {game.away.runs} – {game.home.runs}
-              </div>
-              <button
-                type="button"
-                onClick={onOpenBoxScore}
-                className="mt-2.5 w-full cursor-pointer rounded-xl bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300"
-              >
-                Ver Box Score Completo
-              </button>
-              <div className="mt-2 flex w-full gap-2">
-                {!isSeasonGame && onRematch && (
-                  <button
-                    type="button"
-                    onClick={onRematch}
-                    className="flex-1 cursor-pointer rounded-xl border border-slate-700 bg-slate-900 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800"
-                  >
-                    Revancha
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onBackToMenu}
-                  className="flex-1 cursor-pointer rounded-xl border border-slate-700 bg-slate-900 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800"
-                >
-                  {isSeasonGame ? 'Volver a Temporada' : 'Volver al Inicio'}
-                </button>
-              </div>
-            </div>
-          ) : isUserPitching && (!isUserBatting || !hotseatReadyToBat) ? (
-            /* CRUCETA DE PITCHEO ESTILO MLB THE SHOW */
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <div className="min-w-0">
-                  <div className="text-[10px] font-extrabold tracking-wider text-sky-300 uppercase">
-                    Pitcher • {fieldingTeam.shortName}
-                  </div>
-                  <div className="truncate text-xs font-bold text-white">
-                    #{pitcher.number} {pitcher.name}{' '}
-                    <span className="font-mono-stats text-[10px] text-slate-400">
-                      ({pitchesThrown})
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={onOpenBullpen}
-                  className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg border border-sky-400/40 bg-sky-500/15 px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-500/25"
-                >
-                  <Shield className="h-3 w-3" /> Bullpen
-                </button>
-              </div>
-
-              <div className="mb-2 flex items-center gap-2 text-[10px]">
-                <span className="font-bold text-slate-400">ENERGÍA</span>
-                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-800">
-                  <div
-                    className={`h-full transition-all ${
-                      stamina > 60 ? 'bg-emerald-400' : stamina > 35 ? 'bg-amber-400' : 'bg-rose-500'
-                    }`}
-                    style={{ width: `${stamina}%` }}
-                  />
-                </div>
-                <span className="font-mono-stats font-bold text-slate-200">{stamina}%</span>
-              </div>
-
-              {/* Cruceta estilo diamante de botones */}
-              <div className="mb-2 grid grid-cols-3 grid-rows-3 gap-1">
-                <div />
-                {renderCrossPadButton('4SFB', '1 / LB')}
-                <div />
-                {renderCrossPadButton('CH', '4 / Y')}
-                <div className="flex items-center justify-center rounded-lg border border-slate-800 bg-slate-950/75 text-[9px] font-extrabold text-slate-400 uppercase">
-                  {pitchSpec.shortName}
-                </div>
-                {renderCrossPadButton('SL', '2 / B')}
-                <div />
-                {renderCrossPadButton('CB', '3 / X')}
-                <div />
-              </div>
-
-              <button
-                type="button"
-                disabled={pitchPhase !== 'idle'}
-                onClick={advancePitchMeter}
-                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-sky-400 py-2 text-xs font-extrabold text-slate-950 shadow-lg transition hover:bg-sky-300 disabled:opacity-50"
-              >
-                <Crosshair className="h-3.5 w-3.5" />
-                {pitchPhase !== 'idle'
-                  ? 'Lanzamiento en curso...'
-                  : meterPhase === 'aim'
-                    ? 'Iniciar Medidor (Espacio / A)'
-                    : meterPhase === 'power'
-                      ? 'Fijar Potencia (Espacio / A)'
-                      : '¡Clavar Precisión! (Espacio / A)'}
-              </button>
-            </div>
-          ) : (
-            /* PANEL DE BATEO COMPACTO */
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <div className="min-w-0">
-                  <div className="text-[10px] font-extrabold tracking-wider text-amber-300 uppercase">
-                    Al Bat • {battingTeam.shortName}
-                  </div>
-                  <div className="truncate text-xs font-bold text-white">
-                    #{batter.number} {batter.name}{' '}
-                    <span className="text-[10px] font-normal text-slate-400">
-                      ({batter.position} • {batter.bats})
-                    </span>
-                  </div>
-                </div>
-                {canSteal && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const res = applyStolenBaseAttempt(game);
-                      if (res.nextState !== game) {
-                        onUpdateGame(res.nextState);
-                        showStatus(res.description, 2200);
-                      }
-                    }}
-                    className="shrink-0 cursor-pointer rounded-lg border border-emerald-400/50 bg-emerald-500/20 px-2 py-1 text-[10px] font-extrabold text-emerald-300 hover:bg-emerald-500/30"
-                  >
-                    Robar (R/LB)
-                  </button>
-                )}
-              </div>
-
-              <div className="font-mono-stats mb-2 flex justify-between rounded-lg bg-slate-950/75 px-2.5 py-1 text-[10px] text-slate-300">
-                <span>CON {batter.ratings?.contact ?? 75}</span>
-                <span>POD {batter.ratings?.power ?? 74}</span>
-                <span>VIS {batter.ratings?.vision ?? 75}</span>
-                <span>VEL {batter.ratings?.speed ?? 72}</span>
-              </div>
-
-              <div className="mb-2 grid grid-cols-4 gap-1">
-                {(
-                  [
-                    { id: 'normal', label: 'Normal', key: 'Esp/A', icon: Zap },
-                    { id: 'contact', label: 'Contacto', key: 'C / B', icon: Sparkles },
-                    { id: 'power', label: 'Poder', key: 'V / X', icon: Flame },
-                    { id: 'bunt', label: 'Toque', key: 'B / Y', icon: Shield },
-                  ] as const
-                ).map(({ id, label, key, icon: Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => setSwingType(id)}
-                    className={`cursor-pointer rounded-xl border px-1 py-1 text-center transition ${
-                      swingType === id
-                        ? 'border-amber-400 bg-amber-400/20 text-white'
-                        : 'border-slate-700 bg-slate-900/90 text-slate-300 hover:bg-slate-800'
-                    }`}
-                  >
-                    <Icon className="mx-auto mb-0.5 h-3 w-3 text-amber-300" />
-                    <div className="text-[10px] font-bold">{label}</div>
-                    <div className="text-[9px] text-slate-400">{key}</div>
-                  </button>
-                ))}
-              </div>
-
-              <button
-                type="button"
-                disabled={pitchPhase !== 'flight'}
-                onClick={() => triggerUserSwing()}
-                className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-amber-400 py-2 text-xs font-extrabold text-slate-950 shadow-lg transition hover:bg-amber-300 disabled:cursor-default disabled:bg-slate-800 disabled:text-slate-400"
-              >
-                {pitchPhase === 'flight'
-                  ? '¡HACER SWING! (Clic / Espacio / A)'
-                  : 'Esperando lanzamiento del pitcher...'}
-              </button>
-            </div>
-          )}
+      <div className="absolute top-2 right-2 z-20 w-[250px] lg:top-3 lg:right-3 lg:w-[295px]">
+        <div className="rounded-xl border border-amber-400/35 bg-[#06101ed4] p-2.5 shadow-2xl backdrop-blur-md lg:p-3">
+          {tacticalContent}
         </div>
       </div>
     </div>

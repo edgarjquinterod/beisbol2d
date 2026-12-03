@@ -17,8 +17,10 @@ import {
 } from '../engine/fieldingEngine';
 import { getCurrentBatter } from '../engine/gameEngine';
 import { useGamepad, type GamepadInputFrame } from '../hooks/useGamepad';
+import { useViewportMode } from '../hooks/useViewportMode';
 import type { AiSpeed } from '../types/baseball';
 import { playMittPopSound } from '../utils/sound';
+import { clientToSvgPoint } from '../utils/svgPointer';
 import type { FielderRole, Point } from '../utils/playChoreography';
 import { TeamBadge } from './TeamBadge';
 
@@ -102,6 +104,9 @@ export function ShowFieldingView({
     [arcProfile],
   );
 
+  const { isPortrait, isCompactLandscape, isTouchCoarse } = useViewportMode();
+  const useTouchCopy = isPortrait || isTouchCoarse;
+
   const [stage, setStage] = useState<FieldingStage>('chase');
   const [activePos, setActivePos] = useState<Point>(() => ({
     ...FIELD_INITIAL_POSITIONS[initialRole],
@@ -123,7 +128,11 @@ export function ShowFieldingView({
   const [isDiving, setIsDiving] = useState(false);
   const [inCatchRadius, setInCatchRadius] = useState(false);
   const [bannerMsg, setBannerMsg] = useState<string | null>(
-    userIsFielding ? '¡Persigue la bola! (Ratón / WASD / Stick • Espacio: Lance)' : null,
+    userIsFielding
+      ? useTouchCopy
+        ? '¡Toca o arrastra para perseguir la bola!'
+        : '¡Persigue la bola! (Ratón / WASD / Stick • Espacio: Lance)'
+      : null,
   );
   const [resolvedOutcome, setResolvedOutcome] = useState<LiveFieldingOutcome | null>(null);
 
@@ -132,6 +141,7 @@ export function ShowFieldingView({
   const startTimeRef = useRef<number>(performance.now());
   const posRef = useRef<Point>({ ...FIELD_INITIAL_POSITIONS[initialRole] });
   const pointerTargetRef = useRef<Point | null>(null);
+  const lastPointerTypeRef = useRef<string>('mouse');
   const keysRef = useRef<Set<string>>(new Set());
   const gamepadVecRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const diveUntilRef = useRef<number>(0);
@@ -411,7 +421,11 @@ export function ShowFieldingView({
               executeThrow(smartDefaultBase);
             }, 180);
           } else {
-            setBannerMsg('¡BOLA EN GUANTE! Elige a qué base tirar (1/2/3/4, Clic o Espacio)');
+            setBannerMsg(
+              useTouchCopy
+                ? '¡BOLA EN GUANTE! Toca la base para tirar'
+                : '¡BOLA EN GUANTE! Elige a qué base tirar (1/2/3/4, Clic o Espacio)',
+            );
             // Respaldo para evitar bloqueo si el jugador no presiona tecla tras 2.6s
             window.setTimeout(() => {
               if (stageRef.current === 'holding' && !doneTriggeredRef.current) {
@@ -464,18 +478,45 @@ export function ShowFieldingView({
     smartDefaultBase,
     executeThrow,
     finishWithOutcome,
+    useTouchCopy,
   ]);
+
+  const setPointerGoalFromEvent = (svg: SVGSVGElement, clientX: number, clientY: number) => {
+    const pt = clientToSvgPoint(svg, clientX, clientY);
+    pointerTargetRef.current = { x: clamp(pt.x, 90, 1110), y: clamp(pt.y, 185, 650) };
+  };
+
+  const handleSvgPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    lastPointerTypeRef.current = e.pointerType;
+    if (!userIsFielding || stageRef.current !== 'chase') return;
+    if (e.pointerType === 'touch') {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignorar si no soporta captura
+      }
+    }
+    setPointerGoalFromEvent(e.currentTarget, e.clientX, e.clientY);
+  };
 
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!userIsFielding || stageRef.current !== 'chase') return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const sx = ((e.clientX - rect.left) / rect.width) * 1200;
-    const sy = ((e.clientY - rect.top) / rect.height) * 720;
-    pointerTargetRef.current = { x: clamp(sx, 90, 1110), y: clamp(sy, 185, 650) };
+    setPointerGoalFromEvent(e.currentTarget, e.clientX, e.clientY);
+  };
+
+  const handleSvgPointerUpOrCancel = (e: React.PointerEvent<SVGSVGElement>) => {
+    try {
+      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Sin captura activa
+    }
   };
 
   const handleSvgClick = () => {
     if (!userIsFielding) return;
+    if (lastPointerTypeRef.current === 'touch') return;
     if (stageRef.current === 'chase') {
       triggerDive();
     }
@@ -540,125 +581,291 @@ export function ShowFieldingView({
     { id: 'home', label: 'HOME', keyHint: '4 / A', pos: FIELD_GEOM.HOME },
   ];
 
-  return (
-    <div className="relative h-full min-h-[calc(100vh-54px)] w-full overflow-hidden bg-[#040914]">
-      <svg
-        viewBox="0 0 1200 720"
+  const handleAutoAdvance = () => {
+    const autoOutcome = resolveFieldingPlay({
+      baseState,
+      caughtInAir: expectedCode === 'FO' || expectedCode === 'PO' || expectedCode === 'SF',
+      isDivingCatch: false,
+      catchPoint: arcProfile.land,
+      pickupTimeMs: arcProfile.hangTimeMs,
+      throwTarget: 'first',
+      throwArriveMs: expectedCode === 'GO' || expectedCode === 'DP' ? 2100 : 4600,
+      batterSpeedRating: batterSpeed,
+    });
+    finishWithOutcome(autoOutcome);
+  };
+
+  const fieldSvg = (
+    <svg
+      viewBox={isPortrait ? '70 90 1060 610' : '0 0 1200 720'}
+      preserveAspectRatio={isPortrait ? 'xMidYMid meet' : 'xMidYMid slice'}
+      onPointerDown={handleSvgPointerDown}
+      onPointerMove={handleSvgPointerMove}
+      onPointerUp={handleSvgPointerUpOrCancel}
+      onPointerCancel={handleSvgPointerUpOrCancel}
+      onClick={handleSvgClick}
+      className={`block w-full touch-none cursor-crosshair select-none ${
+        isPortrait
+          ? 'h-full'
+          : isCompactLandscape
+            ? 'h-[calc(100dvh-48px)]'
+            : 'h-[calc(100dvh-56px)]'
+      }`}
+    >
+      <image
+        href="/art/anime-stadium-field.png"
+        x="0"
+        y="0"
+        width="1200"
+        height="720"
         preserveAspectRatio="xMidYMid slice"
-        onPointerMove={handleSvgPointerMove}
-        onClick={handleSvgClick}
-        className="block h-[calc(100vh-54px)] w-full cursor-crosshair select-none"
-      >
-        <image
-          href="/art/anime-stadium-field.png"
-          x="0"
-          y="0"
-          width="1200"
-          height="720"
-          preserveAspectRatio="xMidYMid slice"
-        />
+      />
 
-        {/* Anillo de caída de la pelota (cambia a verde cuando entras en radio) */}
-        {stage === 'chase' && !ballRender.landed && (
-          <g transform={`translate(${arcProfile.land.x}, ${arcProfile.land.y})`} style={{ pointerEvents: 'none' }}>
-            <ellipse
-              cx="0"
-              cy="0"
-              rx="28"
-              ry="14"
-              fill={inCatchRadius ? 'rgba(74, 222, 128, 0.24)' : 'rgba(251, 191, 36, 0.16)'}
-              stroke={inCatchRadius ? '#4ade80' : '#fbbf24'}
-              strokeWidth="2.5"
-              strokeDasharray="6 4"
-            />
-            <ellipse cx="0" cy="0" rx="9" ry="4.5" fill={inCatchRadius ? '#4ade80' : '#fde047'} />
-          </g>
-        )}
-
-        {/* Todos los fildeadores */}
-        {ALL_FIELDER_ROLES.map((role) => renderFielderMarker(role))}
-
-        {/* Corredor bateador en vivo + corredores previos */}
-        <g transform={`translate(${runnerPos.x}, ${runnerPos.y})`} style={{ pointerEvents: 'none' }}>
-          <ellipse cx="0" cy="6" rx="10" ry="4" fill="rgba(4,10,20,0.5)" />
-          <circle cx="0" cy="-7" r="7.5" fill={battingTeam.primaryColor} stroke="#070b14" strokeWidth="1.8" />
-          <circle cx="0" cy="-15" r="5" fill={battingTeam.accentColor} stroke="#070b14" strokeWidth="1.5" />
-        </g>
-
-        {/* Pelota animada con sombra proyectada sobre el césped */}
-        {ballRender.visible && (
-          <g style={{ pointerEvents: 'none' }}>
-            <ellipse
-              cx={ballRender.x}
-              cy={ballRender.y}
-              rx={5.5}
-              ry={2.8}
-              fill="rgba(4,10,20,0.48)"
-            />
-            <circle
-              cx={ballRender.x}
-              cy={ballRender.y - ballRender.z}
-              r={5.5 + Math.min(4, ballRender.z * 0.03)}
-              fill="#ffffff"
-              stroke="#dc2626"
-              strokeWidth="1.5"
-            />
-          </g>
-        )}
-
-        {/* Estela de tiro si está lanzando */}
-        {stage === 'throwing' && throwStateRef.current && (
-          <line
-            x1={throwStateRef.current.from.x}
-            y1={throwStateRef.current.from.y - 8}
-            x2={ballRender.x}
-            y2={ballRender.y - ballRender.z}
-            stroke="#38bdf8"
-            strokeWidth="3"
+      {/* Anillo de caída de la pelota (cambia a verde cuando entras en radio) */}
+      {stage === 'chase' && !ballRender.landed && (
+        <g transform={`translate(${arcProfile.land.x}, ${arcProfile.land.y})`} style={{ pointerEvents: 'none' }}>
+          <ellipse
+            cx="0"
+            cy="0"
+            rx="28"
+            ry="14"
+            fill={inCatchRadius ? 'rgba(74, 222, 128, 0.24)' : 'rgba(251, 191, 36, 0.16)'}
+            stroke={inCatchRadius ? '#4ade80' : '#fbbf24'}
+            strokeWidth="2.5"
             strokeDasharray="6 4"
-            opacity="0.7"
-            style={{ pointerEvents: 'none' }}
           />
-        )}
+          <ellipse cx="0" cy="0" rx="9" ry="4.5" fill={inCatchRadius ? '#4ade80' : '#fde047'} />
+        </g>
+      )}
 
-        {/* Blancos de tiro sobre las 4 bases al tener la pelota */}
-        {userIsFielding && stage === 'holding' && (
-          <g>
-            {baseButtons.map((b) => (
-              <g
-                key={b.id}
-                transform={`translate(${b.pos.x}, ${b.pos.y - 26})`}
-                onClick={(e) => {
-                  e.stopPropagation();
+      {/* Todos los fildeadores */}
+      {ALL_FIELDER_ROLES.map((role) => renderFielderMarker(role))}
+
+      {/* Corredor bateador en vivo */}
+      <g transform={`translate(${runnerPos.x}, ${runnerPos.y})`} style={{ pointerEvents: 'none' }}>
+        <ellipse cx="0" cy="6" rx="10" ry="4" fill="rgba(4,10,20,0.5)" />
+        <circle cx="0" cy="-7" r="7.5" fill={battingTeam.primaryColor} stroke="#070b14" strokeWidth="1.8" />
+        <circle cx="0" cy="-15" r="5" fill={battingTeam.accentColor} stroke="#070b14" strokeWidth="1.5" />
+      </g>
+
+      {/* Pelota animada con sombra proyectada sobre el césped */}
+      {ballRender.visible && (
+        <g style={{ pointerEvents: 'none' }}>
+          <ellipse
+            cx={ballRender.x}
+            cy={ballRender.y}
+            rx={5.5}
+            ry={2.8}
+            fill="rgba(4,10,20,0.48)"
+          />
+          <circle
+            cx={ballRender.x}
+            cy={ballRender.y - ballRender.z}
+            r={5.5 + Math.min(4, ballRender.z * 0.03)}
+            fill="#ffffff"
+            stroke="#dc2626"
+            strokeWidth="1.5"
+          />
+        </g>
+      )}
+
+      {/* Estela de tiro si está lanzando */}
+      {stage === 'throwing' && throwStateRef.current && (
+        <line
+          x1={throwStateRef.current.from.x}
+          y1={throwStateRef.current.from.y - 8}
+          x2={ballRender.x}
+          y2={ballRender.y - ballRender.z}
+          stroke="#38bdf8"
+          strokeWidth="3"
+          strokeDasharray="6 4"
+          opacity="0.7"
+          style={{ pointerEvents: 'none' }}
+        />
+      )}
+
+      {/* Blancos de tiro sobre las 4 bases al tener la pelota */}
+      {userIsFielding && stage === 'holding' && (
+        <g>
+          {baseButtons.map((b) => (
+            <g
+              key={b.id}
+              transform={`translate(${b.pos.x}, ${b.pos.y - 26})`}
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                if (e.pointerType !== 'mouse' || e.button === 0) {
                   executeThrow(b.id);
-                }}
-                className="cursor-pointer"
+                }
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (e.detail === 0) executeThrow(b.id);
+              }}
+              className="cursor-pointer"
+            >
+              <rect
+                x={isPortrait ? -32 : -26}
+                y={isPortrait ? -16 : -14}
+                width={isPortrait ? 64 : 52}
+                height={isPortrait ? 32 : 26}
+                rx="8"
+                fill={b.id === smartDefaultBase ? '#f59e0b' : '#0f172a'}
+                stroke="#f8fafc"
+                strokeWidth="1.8"
+              />
+              <text
+                x="0"
+                y="4"
+                textAnchor="middle"
+                fill={b.id === smartDefaultBase ? '#09111e' : '#f8fafc'}
+                fontSize={isPortrait ? 14 : 12}
+                fontWeight="900"
               >
-                <rect
-                  x="-26"
-                  y="-14"
-                  width="52"
-                  height="26"
-                  rx="8"
-                  fill={b.id === smartDefaultBase ? '#f59e0b' : '#0f172a'}
-                  stroke="#f8fafc"
-                  strokeWidth="1.8"
-                />
-                <text
-                  x="0"
-                  y="3"
-                  textAnchor="middle"
-                  fill={b.id === smartDefaultBase ? '#09111e' : '#f8fafc'}
-                  fontSize="12"
-                  fontWeight="900"
-                >
-                  {b.label}
-                </text>
-              </g>
-            ))}
-          </g>
-        )}
-      </svg>
+                {b.label}
+              </text>
+            </g>
+          ))}
+        </g>
+      )}
+    </svg>
+  );
+
+  const hudControlsContent = resolvedOutcome ? (
+    <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-300">
+      <Sparkles className="h-4 w-4 shrink-0" />
+      <span>{resolvedOutcome.playSummary}</span>
+    </div>
+  ) : userIsFielding ? (
+    stage === 'holding' ? (
+      <div>
+        <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-extrabold tracking-wider text-emerald-300 uppercase">
+          <Crosshair className="h-3.5 w-3.5" /> Tirar a Base
+        </div>
+        <div className="grid grid-cols-4 gap-1.5">
+          {baseButtons.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              onPointerDown={(e) => {
+                if (e.pointerType !== 'mouse' || e.button === 0) {
+                  e.preventDefault();
+                  executeThrow(b.id);
+                }
+              }}
+              onClick={(e) => {
+                if (e.detail === 0) executeThrow(b.id);
+              }}
+              className={`cursor-pointer touch-manipulation rounded-xl border py-2 text-center transition active:scale-[0.97] ${
+                isPortrait ? 'min-h-[48px]' : ''
+              } ${
+                b.id === smartDefaultBase
+                  ? 'border-amber-300 bg-amber-400 font-black text-slate-950'
+                  : 'border-slate-700 bg-slate-900 font-bold text-slate-100 hover:bg-slate-800'
+              }`}
+            >
+              <div className={isPortrait ? 'text-sm' : 'text-xs'}>{b.label}</div>
+              {!useTouchCopy && <div className="text-[9px] opacity-80">{b.keyHint}</div>}
+            </button>
+          ))}
+        </div>
+      </div>
+    ) : (
+      <div>
+        <div className="mb-1.5 flex items-center justify-between text-[10px] font-extrabold tracking-wider text-sky-300 uppercase">
+          <span className="flex items-center gap-1">
+            <Shield className="h-3.5 w-3.5" /> Controlando: {initialRole}
+          </span>
+          <span className={inCatchRadius ? 'text-emerald-300' : 'text-amber-300'}>
+            {inCatchRadius ? '¡En Zona!' : 'Corre'}
+          </span>
+        </div>
+        <button
+          type="button"
+          disabled={stage !== 'chase'}
+          onPointerDown={(e) => {
+            if (e.pointerType !== 'mouse' || e.button === 0) {
+              e.preventDefault();
+              triggerDive();
+            }
+          }}
+          onClick={(e) => {
+            if (e.detail === 0) triggerDive();
+          }}
+          className={`flex w-full cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl bg-sky-400 font-extrabold text-slate-950 transition hover:bg-sky-300 active:scale-[0.98] disabled:opacity-50 ${
+            isPortrait ? 'min-h-[48px] py-2.5 text-sm' : 'py-2 text-xs'
+          }`}
+        >
+          {useTouchCopy
+            ? '¡Lanzarse de Cabeza!'
+            : '¡Lanzarse de Cabeza! (Clic / Espacio / RB)'}
+        </button>
+      </div>
+    )
+  ) : (
+    <button
+      type="button"
+      onPointerDown={(e) => {
+        if (e.pointerType !== 'mouse' || e.button === 0) {
+          e.preventDefault();
+          handleAutoAdvance();
+        }
+      }}
+      onClick={(e) => {
+        if (e.detail === 0) handleAutoAdvance();
+      }}
+      className={`flex w-full cursor-pointer touch-manipulation items-center justify-center gap-1.5 rounded-xl bg-amber-400 font-extrabold text-slate-950 hover:bg-amber-300 ${
+        isPortrait ? 'min-h-[46px] py-2.5 text-sm' : 'py-2 text-xs'
+      }`}
+    >
+      Continuar al Siguiente Turno <ArrowRight className="h-3.5 w-3.5" />
+    </button>
+  );
+
+  if (isPortrait) {
+    return (
+      <div className="relative flex h-[calc(100dvh-48px)] w-full flex-col overflow-hidden bg-[#040914]">
+        {/* Cabecera Compacta de Fildeo + Banner */}
+        <div className="shrink-0 border-b border-slate-800 bg-[#06101ef2] px-3 py-1.5 backdrop-blur-md">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <TeamBadge team={fieldingTeam} size="xs" />
+              <span className="font-display truncate text-base text-white">
+                {userIsFielding
+                  ? `FILDEO • ${fieldingTeam.shortName}`
+                  : `EN JUEGO • ${battingTeam.shortName}`}
+              </span>
+            </div>
+            <span className="font-mono-stats shrink-0 rounded bg-slate-900 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+              {feedback.exitVelo ?? 92} MPH • {feedback.launchAngle ?? 18}°
+            </span>
+          </div>
+          {bannerMsg && (
+            <div className="mt-1 truncate text-center text-[11px] font-extrabold tracking-wide text-amber-300">
+              {bannerMsg}
+            </div>
+          )}
+        </div>
+
+        {/* Campo Aéreo Completo en Encuadre Portrait */}
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden bg-[#040914]">
+          {fieldSvg}
+        </div>
+
+        {/* Controles Táctiles Inferiores */}
+        <div className="pb-safe shrink-0 border-t border-amber-400/30 bg-[#06101ef5] px-3 pt-2.5 backdrop-blur-md">
+          {hudControlsContent}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`relative w-full overflow-hidden bg-[#040914] ${
+        isCompactLandscape ? 'h-[calc(100dvh-48px)]' : 'h-[calc(100dvh-56px)]'
+      }`}
+    >
+      {fieldSvg}
 
       {/* SCOREBUG SUPERIOR IZQUIERDO */}
       <div className="pointer-events-none absolute top-3 left-3 z-20">
@@ -688,80 +895,7 @@ export function ShowFieldingView({
       {/* HUD TÁCTICO INFERIOR DERECHO: LANCE / TIRO A BASES / SALTAR (SI BATEAS) */}
       <div className="absolute right-3 bottom-3 z-20 w-[300px]">
         <div className="rounded-xl border border-amber-400/35 bg-[#06101ed9] p-3 shadow-2xl backdrop-blur-md">
-          {resolvedOutcome ? (
-            <div className="flex items-center gap-2 text-xs font-extrabold text-emerald-300">
-              <Sparkles className="h-4 w-4 shrink-0" />
-              <span>{resolvedOutcome.playSummary}</span>
-            </div>
-          ) : userIsFielding ? (
-            stage === 'holding' ? (
-              <div>
-                <div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-extrabold tracking-wider text-emerald-300 uppercase">
-                  <Crosshair className="h-3.5 w-3.5" /> Tirar a Base
-                </div>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {baseButtons.map((b) => (
-                    <button
-                      key={b.id}
-                      type="button"
-                      onClick={() => executeThrow(b.id)}
-                      className={`cursor-pointer rounded-xl border py-2 text-center transition ${
-                        b.id === smartDefaultBase
-                          ? 'border-amber-300 bg-amber-400 text-slate-950 font-black'
-                          : 'border-slate-700 bg-slate-900 text-slate-100 hover:bg-slate-800 font-bold'
-                      }`}
-                    >
-                      <div className="text-xs">{b.label}</div>
-                      <div className="text-[9px] opacity-80">{b.keyHint}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : (
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-[10px] font-extrabold tracking-wider text-sky-300 uppercase">
-                  <span className="flex items-center gap-1">
-                    <Shield className="h-3.5 w-3.5" /> Controlando: {initialRole}
-                  </span>
-                  <span className={inCatchRadius ? 'text-emerald-300' : 'text-amber-300'}>
-                    {inCatchRadius ? '¡En Zona!' : 'Corre'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  disabled={stage !== 'chase'}
-                  onClick={triggerDive}
-                  className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-sky-400 py-2 text-xs font-extrabold text-slate-950 transition hover:bg-sky-300 disabled:opacity-50"
-                >
-                  ¡Lanzarse de Cabeza! (Clic / Espacio / RB)
-                </button>
-              </div>
-            )
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                const autoOutcome = resolveFieldingPlay({
-                  baseState,
-                  caughtInAir:
-                    expectedCode === 'FO' || expectedCode === 'PO' || expectedCode === 'SF',
-                  isDivingCatch: false,
-                  catchPoint: arcProfile.land,
-                  pickupTimeMs: arcProfile.hangTimeMs,
-                  throwTarget: 'first',
-                  throwArriveMs:
-                    expectedCode === 'GO' || expectedCode === 'DP'
-                      ? 2100
-                      : 4600,
-                  batterSpeedRating: batterSpeed,
-                });
-                finishWithOutcome(autoOutcome);
-              }}
-              className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-amber-400 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300"
-            >
-              Continuar al Siguiente Turno <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-          )}
+          {hudControlsContent}
         </div>
       </div>
     </div>
